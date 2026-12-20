@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner profile, active JLPT/JFT level, daily goal, streak, XP, and achievements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID." },
+        "displayName": { "type": "string", "description": "Learner display name." },
+        "activeLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "dailyTargetQuestions": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "lastStudyDate": { "type": "string" },
+        "totalXp": { "type": "integer" },
+        "totalAnswered": { "type": "integer" },
+        "totalCorrect": { "type": "integer" },
+        "lastLessonTitle": { "type": "string" },
+        "unlockedBadges": { "type": "array" },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "activeLevel", "dailyTargetQuestions", "streakDays", "totalXp", "totalAnswered", "totalCorrect", "createdAt", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "Saved dictionary words, kanji, grammar points, articles, or questions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["WORD", "KANJI", "GRAMMAR", "ARTICLE", "QUESTION"] },
+        "term": { "type": "string" },
+        "reading": { "type": "string" },
+        "meaningId": { "type": "string" },
+        "level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemType", "term", "meaningId", "level", "createdAt", "updatedAt"]
+    },
+    "ExamResultRecord": {
+      "title": "ExamResultRecord",
+      "description": "Completed practice quiz or JLPT/JFT-Basic simulation exam result.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "mode": { "type": "string", "enum": ["CHAPTER", "CATEGORY", "RANDOM", "DIFFICULTY", "WRONG_REVIEW", "TIMED", "EXAM_JLPT", "EXAM_JFT"] },
+        "scorePercent": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "totalCount": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "wrongQuestionIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "level", "mode", "scorePercent", "correctCount", "totalCount", "durationSeconds", "wrongQuestionIds", "createdAt", "updatedAt"]
+    },
+    "SrsCardRecord": {
+      "title": "SrsCardRecord",
+      "description": "Spaced repetition memory card progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardKey": { "type": "string" },
+        "term": { "type": "string" },
+        "reading": { "type": "string" },
+        "meaningId": { "type": "string" },
+        "level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "cardType": { "type": "string", "enum": ["VOCAB", "KANJI", "GRAMMAR"] },
+        "repetitions": { "type": "integer" },
+        "intervalDays": { "type": "integer" },
+        "easeFactor": { "type": "number" },
+        "lapses": { "type": "integer" },
+        "nextReviewAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cardKey", "term", "meaningId", "level", "cardType", "repetitions", "intervalDays", "easeFactor", "lapses", "nextReviewAtMillis", "createdAt", "updatedAt"]
+    },
+    "StudyNoteRecord": {
+      "title": "StudyNoteRecord",
+      "description": "Personal study note authored by the learner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "level", "createdAt", "updatedAt"]
+    },
+    "ActivityDayRecord": {
+      "title": "ActivityDayRecord",
+      "description": "Daily study calendar log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "questionsAnswered": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "questionsAnswered", "correctCount", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "WeaknessStatRecord": {
+      "title": "WeaknessStatRecord",
+      "description": "Aggregated category performance for the Weakness Analyzer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1", "JFT"] },
+        "attemptCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "level", "attemptCount", "wrongCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Per-user profile and learning statistics."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "BookmarkItem" },
+      "description": "Per-user saved bookmarks."
+    },
+    "/users/{userId}/examResults/{resultId}": {
+      "schema": { "$ref": "ExamResultRecord" },
+      "description": "Per-user exam and practice history."
+    },
+    "/users/{userId}/srsCards/{cardId}": {
+      "schema": { "$ref": "SrsCardRecord" },
+      "description": "Per-user spaced repetition review states."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "StudyNoteRecord" },
+      "description": "Per-user personal study notes."
+    },
+    "/users/{userId}/activity/{dateKey}": {
+      "schema": { "$ref": "ActivityDayRecord" },
+      "description": "Per-user daily study calendar entries."
+    },
+    "/users/{userId}/weaknesses/{categoryKey}": {
+      "schema": { "$ref": "WeaknessStatRecord" },
+      "description": "Per-user aggregated accuracy per category and level."
+    }
+  }
+}

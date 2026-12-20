@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLevel(level) {
+      return level in ['N5', 'N4', 'N3', 'N2', 'N1', 'JFT'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidLevel(data.activeLevel) &&
+        data.dailyTargetQuestions is int && data.dailyTargetQuestions >= 1 && data.dailyTargetQuestions <= 500 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 10000000 &&
+        data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 10000000 &&
+        (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 20)) &&
+        (!('lastLessonTitle' in data) || (data.lastLessonTitle is string && data.lastLessonTitle.size() <= 200)) &&
+        (!('unlockedBadges' in data) || (data.unlockedBadges is list && data.unlockedBadges.size() <= 30 && (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string))) &&
+        (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.itemType in ['WORD', 'KANJI', 'GRAMMAR', 'ARTICLE', 'QUESTION'] &&
+        data.term is string && data.term.size() >= 1 && data.term.size() <= 200 &&
+        (!('reading' in data) || (data.reading is string && data.reading.size() <= 200)) &&
+        data.meaningId is string && data.meaningId.size() >= 1 && data.meaningId.size() <= 400 &&
+        isValidLevel(data.level) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExamResult(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidLevel(data.level) &&
+        data.mode in ['CHAPTER', 'CATEGORY', 'RANDOM', 'DIFFICULTY', 'WRONG_REVIEW', 'TIMED', 'EXAM_JLPT', 'EXAM_JFT'] &&
+        data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 500 &&
+        data.totalCount is int && data.totalCount >= 1 && data.totalCount <= 500 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 18000 &&
+        data.wrongQuestionIds is list && data.wrongQuestionIds.size() <= 100 &&
+        (data.wrongQuestionIds.size() == 0 || data.wrongQuestionIds[0] is string) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSrsCard(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.cardKey is string && data.cardKey.size() >= 1 && data.cardKey.size() <= 120 &&
+        data.term is string && data.term.size() >= 1 && data.term.size() <= 100 &&
+        (!('reading' in data) || (data.reading is string && data.reading.size() <= 120)) &&
+        data.meaningId is string && data.meaningId.size() >= 1 && data.meaningId.size() <= 300 &&
+        isValidLevel(data.level) &&
+        data.cardType in ['VOCAB', 'KANJI', 'GRAMMAR'] &&
+        data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 1000 &&
+        data.intervalDays is int && data.intervalDays >= 0 && data.intervalDays <= 3650 &&
+        (data.easeFactor is float || data.easeFactor is int) && data.easeFactor >= 1.3 && data.easeFactor <= 5.0 &&
+        data.lapses is int && data.lapses >= 0 && data.lapses <= 10000 &&
+        data.nextReviewAtMillis is int && data.nextReviewAtMillis >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudyNote(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() <= 4000 &&
+        isValidLevel(data.level) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActivityDay(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 12 &&
+        data.questionsAnswered is int && data.questionsAnswered >= 0 && data.questionsAnswered <= 5000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 5000 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeaknessStat(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        isValidLevel(data.level) &&
+        data.attemptCount is int && data.attemptCount >= 0 && data.attemptCount <= 100000 &&
+        data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 100000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'totalXp', 'totalAnswered', 'totalCorrect', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          incoming().keys().hasAll(['userId', 'itemType', 'term', 'meaningId', 'level', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'itemType', 'term', 'reading', 'meaningId', 'level', 'createdAt', 'updatedAt']) &&
+          isValidBookmark(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidBookmark(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['term', 'reading', 'meaningId', 'level', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /examResults/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(resultId) &&
+          incoming().keys().hasAll(['userId', 'title', 'level', 'mode', 'scorePercent', 'correctCount', 'totalCount', 'durationSeconds', 'wrongQuestionIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'level', 'mode', 'scorePercent', 'correctCount', 'totalCount', 'durationSeconds', 'wrongQuestionIds', 'createdAt', 'updatedAt']) &&
+          isValidExamResult(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+
+      match /srsCards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(cardId) &&
+          incoming().keys().hasAll(['userId', 'cardKey', 'term', 'meaningId', 'level', 'cardType', 'repetitions', 'intervalDays', 'easeFactor', 'lapses', 'nextReviewAtMillis', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'cardKey', 'term', 'reading', 'meaningId', 'level', 'cardType', 'repetitions', 'intervalDays', 'easeFactor', 'lapses', 'nextReviewAtMillis', 'createdAt', 'updatedAt']) &&
+          isValidSrsCard(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(cardId) &&
+          isValidSrsCard(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().cardKey == existing().cardKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['repetitions', 'intervalDays', 'easeFactor', 'lapses', 'nextReviewAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(noteId) &&
+          incoming().keys().hasAll(['userId', 'title', 'body', 'level', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'body', 'level', 'createdAt', 'updatedAt']) &&
+          isValidStudyNote(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(noteId) &&
+          isValidStudyNote(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'level', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /activity/{dateKey} {
+        allow get: if isOwner(userId) && isValidId(dateKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'questionsAnswered', 'correctCount', 'xpEarned', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'questionsAnswered', 'correctCount', 'xpEarned', 'createdAt', 'updatedAt']) &&
+          isValidActivityDay(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          isValidActivityDay(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['questionsAnswered', 'correctCount', 'xpEarned', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(dateKey);
+      }
+
+      match /weaknesses/{categoryKey} {
+        allow get: if isOwner(userId) && isValidId(categoryKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(categoryKey) &&
+          incoming().keys().hasAll(['userId', 'category', 'level', 'attemptCount', 'wrongCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'level', 'attemptCount', 'wrongCount', 'createdAt', 'updatedAt']) &&
+          isValidWeaknessStat(incoming());
+        allow update: if isOwner(userId) &&
+          isValidId(categoryKey) &&
+          isValidWeaknessStat(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().category == existing().category &&
+          incoming().level == existing().level &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['attemptCount', 'wrongCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryKey);
+      }
+    }
+  }
+}

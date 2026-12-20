@@ -1,0 +1,6 @@
+{
+  "name": "Nihonverse",
+  "description": "Master Japanese. Unlock Your Future. All-in-one JLPT N5–N1, JFT-Basic, AI Sensei, Kanji writing, audio listening, smart flashcards, dictionary, and Japan career prep app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
