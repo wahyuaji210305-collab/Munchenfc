@@ -46,6 +46,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,11 +59,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.audio.JapaneseAudioEngine
+import com.example.data.LocalProgressStore
 import com.example.data.QuestionBank
 import com.example.data.StudyLevel
 import com.example.firebase.NihonverseRepository
+import com.example.firebase.NihonverseStore
 import com.example.firebase.configureAppCheck
+import com.example.firebase.onGoogleSignInClicked
 import com.example.firebase.signOutUser
+import kotlinx.coroutines.launch
 import com.example.ui.components.midnightBackgroundBrush
 import com.example.ui.screens.AiSenseiScreen
 import com.example.ui.screens.AuthScreen
@@ -129,10 +134,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NihonverseRoot() {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var guestMode by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
+            if (auth.currentUser != null) {
+                guestMode = false
+            }
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose {
@@ -140,17 +149,30 @@ private fun NihonverseRoot() {
         }
     }
 
-    if (currentUser == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+    if (currentUser == null && !guestMode) {
+        AuthScreen(
+            onContinueAsGuest = { guestMode = true },
+            onAuthSuccess = {
+                currentUser = Firebase.auth.currentUser
+                guestMode = false
+            }
+        )
     } else {
-        val uid = currentUser!!.uid
-        val displayName = currentUser?.displayName ?: currentUser?.email?.substringBefore("@") ?: "Learner"
+        val isGuest = currentUser == null
+        val uid = currentUser?.uid ?: LocalProgressStore.LOCAL_UID
+        val displayName = currentUser?.displayName ?: currentUser?.email?.substringBefore("@") ?: "Pembelajar"
         val email = currentUser?.email
         key(uid) {
             AuthenticatedAppShell(
                 uid = uid,
                 displayName = displayName,
-                email = email
+                email = email,
+                isGuestMode = isGuest,
+                onAuthSuccess = {
+                    currentUser = Firebase.auth.currentUser
+                    guestMode = false
+                },
+                onExitGuest = { guestMode = false }
             )
         }
     }
@@ -160,17 +182,23 @@ private fun NihonverseRoot() {
 private fun AuthenticatedAppShell(
     uid: String,
     displayName: String,
-    email: String?
+    email: String?,
+    isGuestMode: Boolean,
+    onAuthSuccess: () -> Unit,
+    onExitGuest: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
 
-    val repository = remember(uid) { NihonverseRepository(context) }
+    // Strictly gate Firestore behind Google Sign-In; guest mode uses on-device LocalProgressStore only.
+    val repository: NihonverseStore = remember(uid, isGuestMode) {
+        if (isGuestMode) LocalProgressStore(context) else NihonverseRepository(context)
+    }
     val appVm: NihonverseViewModel = viewModel(
         key = "nv_$uid",
         factory = viewModelFactory {
-            initializer { NihonverseViewModel(repository, uid, displayName) }
+            initializer { NihonverseViewModel(repository, uid, displayName, isCloudAccount = !isGuestMode) }
         }
     )
     val aiVm: AiSenseiViewModel = viewModel(key = "ai_$uid")
@@ -370,7 +398,8 @@ private fun AuthenticatedAppShell(
                                 activeLevel = activeLevel,
                                 onSaveNote = { id, title, body, lvl -> appVm.saveNote(id, title, body, lvl) },
                                 onDeleteNote = { id -> appVm.deleteNote(id) },
-                                onBack = { activeSubScreen = null }
+                                onBack = { activeSubScreen = null },
+                                isGuestMode = isGuestMode
                             )
                         }
                     } else {
@@ -447,7 +476,20 @@ private fun AuthenticatedAppShell(
                                 onOpenQuick = { dest -> activeSubScreen = dest },
                                 onSignOut = {
                                     signOutUser(credentialManager, scope)
-                                }
+                                },
+                                isGuestMode = isGuestMode,
+                                onSignInGoogle = {
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = onAuthSuccess,
+                                        onAuthError = { msg ->
+                                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                                        },
+                                        scope = scope
+                                    )
+                                },
+                                onBackToWelcome = onExitGuest
                             )
                         }
                     }

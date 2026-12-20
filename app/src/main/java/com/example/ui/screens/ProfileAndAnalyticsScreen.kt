@@ -93,9 +93,12 @@ fun ProfileScreen(
     notes: List<StudyNoteRecord>,
     onUpdateSettings: (String, Long, Boolean) -> Unit,
     onOpenQuick: (QuickDestination) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    isGuestMode: Boolean = false,
+    onSignInGoogle: () -> Unit = {},
+    onBackToWelcome: () -> Unit = {}
 ) {
-    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Learner") }
+    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Pembelajar") }
     var editTarget by remember(profile?.dailyTargetQuestions) { mutableStateOf((profile?.dailyTargetQuestions ?: 20L).toString()) }
     var reminder by remember(profile?.reminderEnabled) { mutableStateOf(profile?.reminderEnabled ?: false) }
 
@@ -120,7 +123,11 @@ fun ProfileScreen(
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(profile?.displayName ?: "Pembelajar", style = MaterialTheme.typography.titleLarge, color = OffWhite)
-                        Text(email ?: "Akun Google tersinkron", style = MaterialTheme.typography.bodySmall, color = MutedGray)
+                        Text(
+                            text = if (isGuestMode) "Mode Lokal (Tanpa Login)" else (email ?: "Akun Google tersinkron"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedGray
+                        )
                         Spacer(Modifier.height(4.dp))
                         GoldPillBadge(text = "Level ${profile?.activeLevel ?: "N5"} • ${profile?.totalXp ?: 0} XP")
                     }
@@ -226,12 +233,28 @@ fun ProfileScreen(
         }
 
         item {
-            GoldOutlineButton(
-                text = "Keluar dari Akun Google",
-                onClick = onSignOut,
-                icon = Icons.AutoMirrored.Filled.Logout,
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (isGuestMode) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GoldOutlineButton(
+                        text = "Masuk dengan Google (Sinkron Cloud)",
+                        onClick = onSignInGoogle,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(
+                        onClick = onBackToWelcome,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Kembali ke Halaman Awal", color = MutedGray)
+                    }
+                }
+            } else {
+                GoldOutlineButton(
+                    text = "Keluar dari Akun Google",
+                    onClick = onSignOut,
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -478,7 +501,8 @@ fun PersonalNotesScreen(
     activeLevel: StudyLevel,
     onSaveNote: (String?, String, String, StudyLevel) -> Unit,
     onDeleteNote: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isGuestMode: Boolean = false
 ) {
     BackHandler(onBack = onBack)
 
@@ -529,7 +553,7 @@ fun PersonalNotesScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
             title = "Catatan Pribadi",
-            subtitle = "Tersinkron ke akun cloud Anda",
+            subtitle = if (isGuestMode) "Tersimpan di perangkat Anda" else "Tersinkron ke akun cloud Anda",
             onBack = onBack,
             trailing = {
                 IconButton(onClick = {

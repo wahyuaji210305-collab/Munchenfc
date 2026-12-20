@@ -20,7 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class NihonverseRepository(private val db: FirebaseFirestore) {
+class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore {
 
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -57,7 +57,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
             throw error
         }
 
-    fun observeProfile(): Flow<UserProfileRecord?> = flow {
+    override fun observeProfile(): Flow<UserProfileRecord?> = flow {
         val uid = requireUserId()
         val path = "users/$uid"
         emitAll(
@@ -67,7 +67,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeBookmarks(): Flow<List<BookmarkRecord>> = flow {
+    override fun observeBookmarks(): Flow<List<BookmarkRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/bookmarks"
         emitAll(
@@ -77,7 +77,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeExamResults(): Flow<List<ExamResultRecord>> = flow {
+    override fun observeExamResults(): Flow<List<ExamResultRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/examResults"
         emitAll(
@@ -90,7 +90,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeSrsCards(): Flow<List<SrsCardRecord>> = flow {
+    override fun observeSrsCards(): Flow<List<SrsCardRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/srsCards"
         emitAll(
@@ -100,7 +100,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeNotes(): Flow<List<StudyNoteRecord>> = flow {
+    override fun observeNotes(): Flow<List<StudyNoteRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/notes"
         emitAll(
@@ -113,7 +113,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeActivityDays(): Flow<List<ActivityDayRecord>> = flow {
+    override fun observeActivityDays(): Flow<List<ActivityDayRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/activity"
         emitAll(
@@ -126,7 +126,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeWeaknesses(): Flow<List<WeaknessStatRecord>> = flow {
+    override fun observeWeaknesses(): Flow<List<WeaknessStatRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/weaknesses"
         emitAll(
@@ -136,7 +136,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    suspend fun ensureProfileExists(displayName: String): Result<Unit> {
+    override suspend fun ensureProfileExists(displayName: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
@@ -170,12 +170,12 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun updateProfilePreferences(
-        activeLevel: String? = null,
-        dailyTargetQuestions: Long? = null,
-        displayName: String? = null,
-        lastLessonTitle: String? = null,
-        reminderEnabled: Boolean? = null
+    override suspend fun updateProfilePreferences(
+        activeLevel: String?,
+        dailyTargetQuestions: Long?,
+        displayName: String?,
+        lastLessonTitle: String?,
+        reminderEnabled: Boolean?
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
@@ -198,7 +198,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun toggleBookmark(
+    override suspend fun toggleBookmark(
         docKey: String,
         itemType: String,
         term: String,
@@ -237,7 +237,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun recordExamCompletion(
+    override suspend fun recordExamCompletion(
         title: String,
         level: String,
         mode: String,
@@ -378,7 +378,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun recordSrsReview(
+    override suspend fun recordSrsReview(
         cardKey: String,
         term: String,
         reading: String?,
@@ -458,7 +458,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun saveNote(noteId: String?, title: String, body: String, level: String): Result<Unit> {
+    override suspend fun saveNote(noteId: String?, title: String, body: String, level: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/notes"
         return try {
             val uid = requireUserId()
@@ -501,7 +501,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun deleteNote(noteId: String): Result<Unit> {
+    override suspend fun deleteNote(noteId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/notes/$noteId"
         return try {
             val uid = requireUserId()
