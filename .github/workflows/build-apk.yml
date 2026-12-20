@@ -24,23 +24,23 @@ jobs:
         run: |
           set +o pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "Using Android SDK at: $SDK_ROOT"
 
-          # Find pre-installed sdkmanager on ubuntu-latest
+          # Find pre-installed sdkmanager on ubuntu-latest without modifying system permissions
           SDKMANAGER=""
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           else
             FOUND="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-            if [ -n "$FOUND" ]; then
+            if [ -n "$FOUND" ] && [ -x "$FOUND" ]; then
               SDKMANAGER="$FOUND"
             fi
           fi
 
+          # Only download into a user-writable directory if sdkmanager is genuinely missing
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found, downloading latest command-line tools..."
+            echo "sdkmanager not found, downloading command-line tools to user directory..."
+            SDK_ROOT="$HOME/android-sdk"
             mkdir -p "$SDK_ROOT/cmdline-tools"
             curl -sSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
             unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extract
@@ -48,19 +48,40 @@ jobs:
             mv /tmp/cmdline-tools-extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
             rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extract
             SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            chmod +x "$SDKMANAGER"
           fi
 
-          chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-37" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "platforms;android-37" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" || true
+          # Accept licenses and install required SDK packages
+          if [ -w "$SDK_ROOT" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" || true
+          else
+            echo "System SDK directory is not writable by runner user; configuring user-owned SDK root."
+            USER_SDK="$HOME/android-sdk"
+            mkdir -p "$USER_SDK/licenses"
+            if [ -d "$SDK_ROOT/licenses" ]; then
+              cp -rn "$SDK_ROOT/licenses/"* "$USER_SDK/licenses/" 2>/dev/null || true
+            fi
+            echo "ANDROID_HOME=$USER_SDK" >> "$GITHUB_ENV"
+            echo "ANDROID_SDK_ROOT=$USER_SDK" >> "$GITHUB_ENV"
+            SDK_ROOT="$USER_SDK"
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "platforms;android-37" || \
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" || true
+          fi
 
-          # Show installed SDK platforms for easier debugging
           ls -la "$SDK_ROOT/platforms" || true
 
       - name: Set up Gradle 9.3.1
