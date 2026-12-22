@@ -67,17 +67,27 @@ import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.LevelSelectorChip
 import com.example.ui.components.SubScreenTopBar
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import com.example.ui.components.AudioWaveformVisualizer
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.CrimsonContainer
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.GoldBorder
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.IndigoInfo
+import com.example.ui.theme.JadeContainer
 import com.example.ui.theme.JadeSuccess
 import com.example.ui.theme.MidnightNavy
 import com.example.ui.theme.MutedGray
 import com.example.ui.theme.OffWhite
+import com.example.ui.theme.ParchmentBorder
+import com.example.ui.theme.ParchmentCard
+import com.example.ui.theme.ParchmentInk
+import com.example.ui.theme.ParchmentMuted
 import com.example.ui.theme.SoftGold
 
 @Composable
@@ -124,7 +134,7 @@ fun FlashcardSrsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GoldPillBadge(text = "${entry.level.title} • ${entry.partOfSpeech}")
+                GoldPillBadge(text = "${safeIndex + 1} / ${sortedPool.size}  •  ${entry.level.title}")
                 Text(
                     text = "Rep: ${existingRecord?.repetitions ?: 0} • Lapse: ${existingRecord?.lapses ?: 0}",
                     style = MaterialTheme.typography.labelSmall,
@@ -132,62 +142,108 @@ fun FlashcardSrsScreen(
                 )
             }
 
-            GlassGoldCard(
-                highlightBorder = true,
-                onClick = { revealed = !revealed },
+            // Cream Parchment Flashcard (matches Midnight Gold reference design)
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = ParchmentCard,
+                border = BorderStroke(2.dp, ParchmentBorder),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(320.dp),
-                contentPadding = PaddingValues(24.dp)
+                    .height(320.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable { revealed = !revealed }
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    GoldPillBadge(
+                        text = entry.partOfSpeech,
+                        backgroundColor = ChampagneGold.copy(alpha = 0.25f),
+                        contentColor = ParchmentInk,
+                        borderColor = ParchmentBorder
+                    )
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         text = term,
-                        fontSize = 44.sp,
+                        fontSize = 46.sp,
                         fontWeight = FontWeight.Bold,
-                        color = SoftGold,
+                        color = ParchmentInk,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(6.dp))
                     IconButton(onClick = { onSpeakJapanese(entry.word) }) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Audio kata", tint = ChampagneGold)
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Audio kata", tint = ParchmentMuted)
                     }
                     if (revealed) {
-                        Spacer(Modifier.height(12.dp))
-                        Text("${entry.reading} (${entry.romaji})", style = MaterialTheme.typography.titleMedium, color = ChampagneGold)
+                        Spacer(Modifier.height(6.dp))
+                        Text("${entry.reading} (${entry.romaji})", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ParchmentMuted)
+                        Spacer(Modifier.height(6.dp))
+                        Text(entry.meaningId, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = ParchmentInk, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
-                        Text(entry.meaningId, style = MaterialTheme.typography.headlineMedium, color = OffWhite, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(10.dp))
-                        Text(entry.exampleJp, style = MaterialTheme.typography.bodyMedium, color = OffWhite.copy(alpha = 0.9f), textAlign = TextAlign.Center)
-                        Text(entry.exampleId, style = MaterialTheme.typography.bodySmall, color = MutedGray, textAlign = TextAlign.Center)
+                        Text(entry.exampleJp, style = MaterialTheme.typography.bodyMedium, color = ParchmentInk.copy(alpha = 0.88f), textAlign = TextAlign.Center)
+                        Text(entry.exampleId, style = MaterialTheme.typography.bodySmall, color = ParchmentMuted, textAlign = TextAlign.Center)
                     } else {
-                        Spacer(Modifier.height(12.dp))
-                        Text("Ketuk kartu untuk melihat arti & contoh", style = MaterialTheme.typography.bodySmall, color = MutedGray)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Ketuk kartu untuk melihat bacaan & arti", style = MaterialTheme.typography.bodySmall, color = ParchmentMuted)
                     }
                 }
             }
 
             if (revealed) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SrsRateButton("Ulang", CrimsonError, Modifier.weight(1f)) {
-                        onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 1)
-                        revealed = false; currentIndex++
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Quick Salah / Benar buttons (matches reference image)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(
+                            onClick = {
+                                onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 1)
+                                revealed = false; currentIndex++
+                            },
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CrimsonContainer, contentColor = CrimsonError),
+                            border = BorderStroke(1.2.dp, CrimsonError.copy(alpha = 0.7f))
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Salah", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Button(
+                            onClick = {
+                                onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 4)
+                                revealed = false; currentIndex++
+                            },
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = JadeContainer, contentColor = JadeSuccess),
+                            border = BorderStroke(1.2.dp, JadeSuccess.copy(alpha = 0.7f))
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Benar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        }
                     }
-                    SrsRateButton("Sulit", AmberWarning, Modifier.weight(1f)) {
-                        onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 3)
-                        revealed = false; currentIndex++
-                    }
-                    SrsRateButton("Baik", JadeSuccess, Modifier.weight(1f)) {
-                        onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 4)
-                        revealed = false; currentIndex++
-                    }
-                    SrsRateButton("Mudah", IndigoInfo, Modifier.weight(1f)) {
-                        onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 5)
-                        revealed = false; currentIndex++
+                    // Detailed SM-2 intervals
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SrsRateButton("Ulang", CrimsonError, Modifier.weight(1f)) {
+                            onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 1)
+                            revealed = false; currentIndex++
+                        }
+                        SrsRateButton("Sulit", AmberWarning, Modifier.weight(1f)) {
+                            onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 3)
+                            revealed = false; currentIndex++
+                        }
+                        SrsRateButton("Baik", JadeSuccess, Modifier.weight(1f)) {
+                            onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 4)
+                            revealed = false; currentIndex++
+                        }
+                        SrsRateButton("Mudah", IndigoInfo, Modifier.weight(1f)) {
+                            onReview(cardKey, entry.word, entry.reading, entry.meaningId, entry.level, "VOCAB", existingRecord, 5)
+                            revealed = false; currentIndex++
+                        }
                     }
                 }
             } else {
@@ -223,6 +279,8 @@ private fun SrsRateButton(
 @Composable
 fun SmartDictionaryScreen(
     bookmarks: List<BookmarkRecord>,
+    searchHistory: List<String> = emptyList(),
+    onRecordSearch: (String) -> Unit = {},
     onToggleBookmark: (String, String, String, String?, String, StudyLevel, Boolean) -> Unit,
     onSpeakJapanese: (String) -> Unit,
     onBack: () -> Unit
@@ -231,36 +289,42 @@ fun SmartDictionaryScreen(
 
     var query by remember { mutableStateOf("") }
     var levelFilter by remember { mutableStateOf<StudyLevel?>(null) }
+    var favoritesOnly by remember { mutableStateOf(false) }
     val bookmarkTerms = remember(bookmarks) { bookmarks.map { it.term }.toSet() }
 
-    val filtered = remember(query, levelFilter) {
+    val filtered = remember(query, levelFilter, favoritesOnly, bookmarkTerms) {
         val q = query.trim().lowercase()
         DictionaryAndReadingData.dictionary.filter { entry ->
             val matchLevel = levelFilter == null || entry.level == levelFilter
+            val matchFav = !favoritesOnly || entry.word in bookmarkTerms
             val matchQuery = q.isEmpty() ||
                 entry.word.lowercase().contains(q) ||
                 entry.reading.lowercase().contains(q) ||
                 entry.romaji.lowercase().contains(q) ||
                 entry.meaningId.lowercase().contains(q)
-            matchLevel && matchQuery
+            matchLevel && matchFav && matchQuery
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Smart Dictionary",
-            subtitle = "Kamus Jepang–Indonesia, Onyomi/Kunyomi, & audio",
+            title = "Kamus Jepang–Indonesia",
+            subtitle = "Pencarian Kanji/kana/romaji, riwayat, & favorit",
             onBack = onBack
         )
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = {
+                    query = it
+                    if (it.trim().length >= 2) onRecordSearch(it.trim())
+                },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ChampagneGold) },
                 placeholder = { Text("Cari Kanji, Hiragana, romaji, atau arti…", color = MutedGray) },
                 shape = RoundedCornerShape(14.dp),
+                singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ChampagneGold,
                     unfocusedBorderColor = HairlineBorder,
@@ -268,8 +332,30 @@ fun SmartDictionaryScreen(
                     unfocusedTextColor = OffWhite
                 )
             )
+            if (searchHistory.isNotEmpty() && query.isBlank()) {
+                Spacer(Modifier.height(8.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item {
+                        Icon(Icons.Default.History, contentDescription = "Riwayat", tint = MutedGray, modifier = Modifier.size(16.dp))
+                    }
+                    items(searchHistory.take(6)) { term ->
+                        GoldPillBadge(
+                            text = term,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { query = term }
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    LevelSelectorChip("Favorit", favoritesOnly, { favoritesOnly = !favoritesOnly }, minHeight = 32.dp)
+                }
                 item {
                     LevelSelectorChip("Semua", levelFilter == null, { levelFilter = null }, minHeight = 32.dp)
                 }
@@ -514,7 +600,10 @@ fun ShadowingAudioScreen(
             }
 
             item {
+                var waveformPlaying by remember { mutableStateOf(false) }
                 GlassGoldCard(highlightBorder = true) {
+                    AudioWaveformVisualizer(isActive = waveformPlaying)
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -531,7 +620,10 @@ fun ShadowingAudioScreen(
                     )
                     GoldOutlineButton(
                         text = "Putar Ulang Baris Terakhir",
-                        onClick = onReplay,
+                        onClick = {
+                            waveformPlaying = true
+                            onReplay()
+                        },
                         icon = Icons.Default.Replay,
                         modifier = Modifier.fillMaxWidth()
                     )

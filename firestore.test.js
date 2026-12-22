@@ -264,3 +264,113 @@ test("Subcollections: bookmarks, examResults, srsCards, notes, activity, weaknes
   );
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("weaknesses").get());
 });
+
+test("Leaderboard, plan self-escalation denial, searchHistory, and certificates", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const past = new Date(Date.now() - 2000);
+
+  // Unauthenticated denied on leaderboard
+  await assertFails(unauthDb.collection("leaderboard").get());
+
+  // Owner writes own leaderboard summary, Bob can read but cannot overwrite Alice's row
+  await assertSucceeds(
+    aliceDb.collection("leaderboard").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      activeLevel: "N5",
+      totalXp: 240,
+      streakDays: 3,
+      accuracyPercent: 85,
+      totalAnswered: 20,
+      updatedAt: past,
+    })
+  );
+  await assertSucceeds(bobDb.collection("leaderboard").get());
+  await assertFails(
+    bobDb.collection("leaderboard").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Hacked",
+      activeLevel: "N1",
+      totalXp: 99999,
+      streakDays: 99,
+      accuracyPercent: 100,
+      totalAnswered: 1,
+      updatedAt: past,
+    })
+  );
+
+  // Non-admin cannot self-escalate plan to PREMIUM on create
+  await assertFails(
+    bobDb.collection("users").doc(BOB_UID).set({
+      userId: BOB_UID,
+      displayName: "Bob",
+      activeLevel: "N5",
+      dailyTargetQuestions: 20,
+      streakDays: 0,
+      totalXp: 0,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      plan: "PREMIUM",
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Search history owner isolation
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("searchHistory").doc("sh_1").set({
+      userId: ALICE_UID,
+      query: "東京",
+      createdAt: past,
+    })
+  );
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("searchHistory").get());
+
+  // Internal certificate create & immutability
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("certificates").doc("cert_1").set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      level: "N5",
+      totalXp: 240,
+      accuracyPercent: 85,
+      examsCompleted: 2,
+      note: "Internal certificate",
+      issuedAt: past,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("certificates").doc("cert_1").update({
+      level: "N1",
+    })
+  );
+});
+
+test("Admin-managed collections enforce verified admin email check", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const userDb = testEnv.authenticatedContext(ALICE_UID, { email: "user@example.com", email_verified: true }).firestore();
+  const unverifiedAdminDb = testEnv.authenticatedContext("fake_admin", { email: "oyhdhfgk@gmail.com", email_verified: false }).firestore();
+  const adminDb = testEnv.authenticatedContext("real_admin", { email: "oyhdhfgk@gmail.com", email_verified: true }).firestore();
+
+  // Unauth cannot read questions/announcements/appConfig
+  await assertFails(unauthDb.collection("questions").get());
+  await assertFails(unauthDb.collection("announcements").get());
+  await assertFails(unauthDb.collection("appConfig").doc("plans").get());
+
+  // Normal signed-in user & unverified admin cannot write
+  await assertFails(userDb.collection("questions").doc("q_1").set({ prompt: "Test" }));
+  await assertFails(unverifiedAdminDb.collection("questions").doc("q_1").set({ prompt: "Test" }));
+  await assertFails(userDb.collection("announcements").doc("a_1").set({ title: "Hi" }));
+  await assertFails(userDb.collection("appConfig").doc("plans").set({ freeDailyQuizLimit: 100 }));
+
+  // Verified admin can write, signed-in user can read
+  await assertSucceeds(adminDb.collection("questions").doc("q_1").set({ prompt: "Test question" }));
+  await assertSucceeds(userDb.collection("questions").get());
+  await assertSucceeds(adminDb.collection("announcements").doc("a_1").set({ title: "Selamat Datang" }));
+  await assertSucceeds(userDb.collection("announcements").get());
+  await assertSucceeds(adminDb.collection("appConfig").doc("plans").set({ freeDailyQuizLimit: 5 }));
+  await assertSucceeds(userDb.collection("appConfig").doc("plans").get());
+});
+

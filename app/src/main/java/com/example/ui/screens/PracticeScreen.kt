@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -65,6 +68,7 @@ import com.example.ui.components.GoldOutlineButton
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.LevelSelectorChip
+import com.example.ui.components.ScoreRingCanvas
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.CrimsonContainer
@@ -88,6 +92,7 @@ fun PracticeScreen(
     examResults: List<ExamResultRecord>,
     wrongIds: Set<String>,
     activeSession: ActiveQuizSession?,
+    extraQuestions: List<QuizQuestion> = emptyList(),
     onStartSession: (String, StudyLevel, String, List<QuizQuestion>, Int) -> Unit,
     onSelectAnswer: (Int, Int) -> Unit,
     onNavigateQuestion: (Int) -> Unit,
@@ -113,11 +118,21 @@ fun PracticeScreen(
     var filterCategory by remember { mutableStateOf<SkillCategory?>(null) }
     var filterDifficulty by remember { mutableStateOf<Difficulty?>(null) }
 
-    val matchingQuestions = remember(filterLevel, filterCategory, filterDifficulty) {
-        QuestionBank.filterQuestions(filterLevel, filterCategory, filterDifficulty)
+    val mergedPool = remember(extraQuestions) {
+        val seen = LinkedHashMap<String, QuizQuestion>()
+        QuestionBank.allQuestions.forEach { seen[it.id] = it }
+        extraQuestions.forEach { seen.putIfAbsent(it.id, it) }
+        seen.values.toList()
     }
-    val wrongPool = remember(wrongIds) {
-        QuestionBank.filterQuestions(onlyIds = wrongIds)
+    val matchingQuestions = remember(mergedPool, filterLevel, filterCategory, filterDifficulty) {
+        mergedPool.filter { q ->
+            q.level == filterLevel &&
+                (filterCategory == null || q.category == filterCategory) &&
+                (filterDifficulty == null || q.difficulty == filterDifficulty)
+        }
+    }
+    val wrongPool = remember(mergedPool, wrongIds) {
+        mergedPool.filter { it.id in wrongIds }
     }
 
     LazyColumn(
@@ -136,7 +151,7 @@ fun PracticeScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Total tersedia saat ini: ${QuestionBank.allQuestions.size} soal terkurasi tanpa duplikat (N5–N1 & JFT-Basic). Bank soal dirancang modular agar dapat terus bertambah.",
+                    text = "Total tersedia saat ini: ${mergedPool.size} soal terkurasi tanpa duplikat (N5–N1 & JFT-Basic). Admin dapat menambahkan soal baru langsung ke database.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedGray
                 )
@@ -151,7 +166,7 @@ fun PracticeScreen(
                 border = BorderStroke(1.dp, HairlineBorder)
             ) {
                 Text(
-                    text = "Catatan: Seluruh soal dan hasil simulasi merupakan latihan internal Nihonverse, bukan soal atau sertifikat resmi JLPT/JFT-Basic.",
+                    text = "Catatan: Seluruh soal dan hasil simulasi merupakan latihan internal 日本語 MASTER, bukan soal atau sertifikat resmi JLPT/JFT-Basic.",
                     style = MaterialTheme.typography.bodySmall,
                     color = SoftGold.copy(alpha = 0.85f),
                     modifier = Modifier.padding(12.dp)
@@ -670,8 +685,17 @@ private fun QuizResultSummary(
     onClose: () -> Unit,
     onSpeakJapanese: (String) -> Unit
 ) {
+    val wrongCount = (session.questions.size - session.correctCount).coerceAtLeast(0)
+    val badgeLabel = when {
+        session.scorePercent >= 85 -> "Luar Biasa!"
+        session.scorePercent >= 70 -> "Kerja Bagus!"
+        else -> "Terus Berlatih!"
+    }
     val passed = session.scorePercent >= 70
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("quiz_result_summary"),
@@ -684,33 +708,81 @@ private fun QuizResultSummary(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = if (passed) JadeSuccess else ChampagneGold,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Hasil ${session.title}", style = MaterialTheme.typography.titleMedium, color = OffWhite)
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${session.scorePercent}%",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = if (passed) JadeSuccess else SoftGold
+                        text = "Hasil ${session.title}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = OffWhite
                     )
-                    Text(
-                        text = "${session.correctCount} benar dari ${session.questions.size} soal • Durasi ${formatDuration(session.elapsedSeconds)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedGray
+                    Spacer(Modifier.height(16.dp))
+                    ScoreRingCanvas(scorePercent = session.scorePercent, label = "Nilai Akhir")
+                    Spacer(Modifier.height(14.dp))
+                    GoldPillBadge(
+                        text = badgeLabel,
+                        backgroundColor = if (passed) JadeContainer else GoldWash,
+                        contentColor = if (passed) JadeSuccess else SoftGold,
+                        borderColor = if (passed) JadeSuccess.copy(alpha = 0.5f) else GoldBorder
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MidnightNavy)
+                                .border(1.dp, HairlineBorder, RoundedCornerShape(12.dp))
+                                .padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("${session.correctCount}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = JadeSuccess)
+                            Text("Benar", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MidnightNavy)
+                                .border(1.dp, HairlineBorder, RoundedCornerShape(12.dp))
+                                .padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("$wrongCount", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = CrimsonError)
+                            Text("Salah", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MidnightNavy)
+                                .border(1.dp, HairlineBorder, RoundedCornerShape(12.dp))
+                                .padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(formatDuration(session.elapsedSeconds), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = SoftGold)
+                            Text("Waktu", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Simulasi latihan internal — bukan sertifikat resmi JLPT/JFT-Basic.",
+                        text = "Simulasi latihan internal 日本語 MASTER — bukan sertifikat resmi JLPT/JFT-Basic.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MutedGray
                     )
                     Spacer(Modifier.height(14.dp))
-                    GoldPrimaryButton(text = "Kembali ke Bank Soal", onClick = onClose, modifier = Modifier.fillMaxWidth())
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GoldOutlineButton(
+                            text = "Pembahasan ↓",
+                            onClick = { scope.launch { listState.animateScrollToItem(1) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GoldPrimaryButton(
+                            text = "Selesai",
+                            onClick = onClose,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }

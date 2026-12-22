@@ -20,7 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore {
+class NihonverseRepository(private val db: FirebaseFirestore) {
 
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -57,7 +57,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
             throw error
         }
 
-    override fun observeProfile(): Flow<UserProfileRecord?> = flow {
+    fun observeProfile(): Flow<UserProfileRecord?> = flow {
         val uid = requireUserId()
         val path = "users/$uid"
         emitAll(
@@ -67,7 +67,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeBookmarks(): Flow<List<BookmarkRecord>> = flow {
+    fun observeBookmarks(): Flow<List<BookmarkRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/bookmarks"
         emitAll(
@@ -77,7 +77,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeExamResults(): Flow<List<ExamResultRecord>> = flow {
+    fun observeExamResults(): Flow<List<ExamResultRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/examResults"
         emitAll(
@@ -90,7 +90,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeSrsCards(): Flow<List<SrsCardRecord>> = flow {
+    fun observeSrsCards(): Flow<List<SrsCardRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/srsCards"
         emitAll(
@@ -100,7 +100,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeNotes(): Flow<List<StudyNoteRecord>> = flow {
+    fun observeNotes(): Flow<List<StudyNoteRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/notes"
         emitAll(
@@ -113,7 +113,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeActivityDays(): Flow<List<ActivityDayRecord>> = flow {
+    fun observeActivityDays(): Flow<List<ActivityDayRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/activity"
         emitAll(
@@ -126,7 +126,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override fun observeWeaknesses(): Flow<List<WeaknessStatRecord>> = flow {
+    fun observeWeaknesses(): Flow<List<WeaknessStatRecord>> = flow {
         val uid = requireUserId()
         val path = "users/$uid/weaknesses"
         emitAll(
@@ -136,7 +136,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         )
     }
 
-    override suspend fun ensureProfileExists(displayName: String): Result<Unit> {
+    suspend fun ensureProfileExists(displayName: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
@@ -170,12 +170,12 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun updateProfilePreferences(
-        activeLevel: String?,
-        dailyTargetQuestions: Long?,
-        displayName: String?,
-        lastLessonTitle: String?,
-        reminderEnabled: Boolean?
+    suspend fun updateProfilePreferences(
+        activeLevel: String? = null,
+        dailyTargetQuestions: Long? = null,
+        displayName: String? = null,
+        lastLessonTitle: String? = null,
+        reminderEnabled: Boolean? = null
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
@@ -198,7 +198,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun toggleBookmark(
+    suspend fun toggleBookmark(
         docKey: String,
         itemType: String,
         term: String,
@@ -237,7 +237,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun recordExamCompletion(
+    suspend fun recordExamCompletion(
         title: String,
         level: String,
         mode: String,
@@ -355,6 +355,11 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
                 if (newXp >= 500) existingBadges.add("GOLD_500")
                 if (mode == "EXAM_JLPT" || mode == "EXAM_JFT") existingBadges.add("EXAM_CHALLENGER")
 
+                val newCorrect = (profileSnap.getLong("totalCorrect") ?: 0L) + safeCorrect
+                val newAccuracy = if (newAnswered > 0) (newCorrect * 100L) / newAnswered else 0L
+                val safeDisplayName = (profileSnap.getString("displayName") ?: currentProfile?.displayName ?: "Pembelajar").take(100)
+                val safeActiveLevel = profileSnap.getString("activeLevel") ?: level
+
                 profileRef.update(
                     mapOf(
                         "streakDays" to newStreak,
@@ -362,8 +367,23 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
                         "totalXp" to FieldValue.increment(xpEarned.toLong()),
                         "totalAnswered" to FieldValue.increment(safeTotal.toLong()),
                         "totalCorrect" to FieldValue.increment(safeCorrect.toLong()),
+                        "totalStudySeconds" to FieldValue.increment(durationSeconds.coerceIn(0, 18000).toLong()),
                         "lastLessonTitle" to title.take(200),
                         "unlockedBadges" to existingBadges.toList().take(30),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+
+                // 5. Sync public summary to /leaderboard/{uid}
+                db.collection("leaderboard").document(uid).set(
+                    mapOf(
+                        "userId" to uid,
+                        "displayName" to safeDisplayName,
+                        "activeLevel" to safeActiveLevel,
+                        "totalXp" to newXp,
+                        "streakDays" to newStreak,
+                        "accuracyPercent" to newAccuracy,
+                        "totalAnswered" to newAnswered,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -378,7 +398,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun recordSrsReview(
+    suspend fun recordSrsReview(
         cardKey: String,
         term: String,
         reading: String?,
@@ -458,7 +478,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun saveNote(noteId: String?, title: String, body: String, level: String): Result<Unit> {
+    suspend fun saveNote(noteId: String?, title: String, body: String, level: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/notes"
         return try {
             val uid = requireUserId()
@@ -501,7 +521,7 @@ class NihonverseRepository(private val db: FirebaseFirestore) : NihonverseStore 
         }
     }
 
-    override suspend fun deleteNote(noteId: String): Result<Unit> {
+    suspend fun deleteNote(noteId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/notes/$noteId"
         return try {
             val uid = requireUserId()

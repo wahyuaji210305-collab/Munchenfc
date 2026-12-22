@@ -2,11 +2,13 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,14 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
@@ -46,9 +47,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -59,47 +60,58 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.audio.JapaneseAudioEngine
-import com.example.data.LocalProgressStore
 import com.example.data.QuestionBank
 import com.example.data.StudyLevel
+import com.example.firebase.MasterPlatformRepository
 import com.example.firebase.NihonverseRepository
-import com.example.firebase.NihonverseStore
 import com.example.firebase.configureAppCheck
-import com.example.firebase.onGoogleSignInClicked
+import com.example.firebase.isVerifiedAdmin
 import com.example.firebase.signOutUser
-import kotlinx.coroutines.launch
+import com.example.ui.components.SubScreenTopBar
 import com.example.ui.components.midnightBackgroundBrush
+import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AiSenseiScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CalendarAndAchievementsScreen
+import com.example.ui.screens.CertificateScreen
 import com.example.ui.screens.FlashcardSrsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JapanCareerScreen
 import com.example.ui.screens.KanjiWritingScreen
+import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.LearningScreen
+import com.example.ui.screens.LocalAppShell
+import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.PersonalNotesScreen
 import com.example.ui.screens.PracticeScreen
+import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuickDestination
 import com.example.ui.screens.ReadingModeScreen
 import com.example.ui.screens.ShadowingAudioScreen
 import com.example.ui.screens.SmartDictionaryScreen
+import com.example.ui.screens.SpeakingStudioScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WeaknessAnalyzerScreen
 import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.GoldWash
 import com.example.ui.theme.MidnightNavy
 import com.example.ui.theme.MutedGray
 import com.example.ui.theme.NavyElevated
 import com.example.ui.theme.NihonverseTheme
-import com.example.ui.theme.OffWhite
 import com.example.ui.theme.SoftGold
 import com.example.viewmodel.AiSenseiViewModel
 import com.example.viewmodel.DataState
+import com.example.viewmodel.MasterPlatformViewModel
 import com.example.viewmodel.NihonverseViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class MainTab(
     val label: String,
@@ -107,11 +119,11 @@ enum class MainTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    HOME("Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
-    LEARNING("Learning", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_learning"),
-    PRACTICE("Practice", Icons.Filled.Quiz, Icons.Outlined.Quiz, "nav_practice"),
-    AI_SENSEI("AI Sensei", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai_sensei"),
-    PROFILE("Profile", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
+    HOME("Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+    LEARNING("Materi", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_learning"),
+    PRACTICE("Latihan", Icons.Filled.Quiz, Icons.Outlined.Quiz, "nav_practice"),
+    LEADERBOARD("Peringkat", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents, "nav_leaderboard"),
+    PROFILE("Profil", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
 }
 
 class MainActivity : ComponentActivity() {
@@ -133,47 +145,56 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NihonverseRoot() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var guestMode by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    var showSplash by remember { mutableStateOf(true) }
+    var showOptionalSignIn by remember { mutableStateOf(false) }
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(null) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-            if (auth.currentUser != null) {
-                guestMode = false
+    DisposableEffect(context) {
+        val auth = runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
             }
+            Firebase.auth
+        }.getOrNull()
+        currentUser = runCatching { auth?.currentUser }.getOrNull()
+
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+            if (firebaseAuth.currentUser != null) showOptionalSignIn = false
         }
-        Firebase.auth.addAuthStateListener(listener)
+        runCatching { auth?.addAuthStateListener(listener) }
         onDispose {
-            Firebase.auth.removeAuthStateListener(listener)
+            runCatching { auth?.removeAuthStateListener(listener) }
         }
     }
 
-    if (currentUser == null && !guestMode) {
-        AuthScreen(
-            onContinueAsGuest = { guestMode = true },
-            onAuthSuccess = {
-                currentUser = Firebase.auth.currentUser
-                guestMode = false
+    val activeUser = currentUser
+    when {
+        showSplash -> SplashScreen(onFinished = { showSplash = false })
+        showOptionalSignIn && activeUser == null -> {
+            BackHandler { showOptionalSignIn = false }
+            AuthScreen(onAuthSuccess = {
+                currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                showOptionalSignIn = false
+            })
+        }
+        activeUser == null -> {
+            LocalAppShell(onRequestGoogleSignIn = { showOptionalSignIn = true })
+        }
+        else -> {
+            val uid = activeUser.uid
+            val displayName = activeUser.displayName ?: activeUser.email?.substringBefore("@") ?: "Pembelajar"
+            val email = activeUser.email
+            val adminFlag = runCatching { isVerifiedAdmin() }.getOrDefault(false)
+            key(uid) {
+                AuthenticatedAppShell(
+                    uid = uid,
+                    displayName = displayName,
+                    email = email,
+                    isAdmin = adminFlag
+                )
             }
-        )
-    } else {
-        val isGuest = currentUser == null
-        val uid = currentUser?.uid ?: LocalProgressStore.LOCAL_UID
-        val displayName = currentUser?.displayName ?: currentUser?.email?.substringBefore("@") ?: "Pembelajar"
-        val email = currentUser?.email
-        key(uid) {
-            AuthenticatedAppShell(
-                uid = uid,
-                displayName = displayName,
-                email = email,
-                isGuestMode = isGuest,
-                onAuthSuccess = {
-                    currentUser = Firebase.auth.currentUser
-                    guestMode = false
-                },
-                onExitGuest = { guestMode = false }
-            )
         }
     }
 }
@@ -183,22 +204,25 @@ private fun AuthenticatedAppShell(
     uid: String,
     displayName: String,
     email: String?,
-    isGuestMode: Boolean,
-    onAuthSuccess: () -> Unit,
-    onExitGuest: () -> Unit
+    isAdmin: Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
 
-    // Strictly gate Firestore behind Google Sign-In; guest mode uses on-device LocalProgressStore only.
-    val repository: NihonverseStore = remember(uid, isGuestMode) {
-        if (isGuestMode) LocalProgressStore(context) else NihonverseRepository(context)
-    }
+    val repository = remember(uid) { NihonverseRepository(context) }
+    val platformRepo = remember(uid) { MasterPlatformRepository(context) }
+
     val appVm: NihonverseViewModel = viewModel(
         key = "nv_$uid",
         factory = viewModelFactory {
-            initializer { NihonverseViewModel(repository, uid, displayName, isCloudAccount = !isGuestMode) }
+            initializer { NihonverseViewModel(repository, uid, displayName) }
+        }
+    )
+    val platformVm: MasterPlatformViewModel = viewModel(
+        key = "mp_$uid",
+        factory = viewModelFactory {
+            initializer { MasterPlatformViewModel(platformRepo) }
         }
     )
     val aiVm: AiSenseiViewModel = viewModel(key = "ai_$uid")
@@ -217,6 +241,14 @@ private fun AuthenticatedAppShell(
     val weaknessesState by appVm.weaknessesState.collectAsStateWithLifecycle()
     val quizSession by appVm.quizSession.collectAsStateWithLifecycle()
     val toastMessage by appVm.toastMessage.collectAsStateWithLifecycle()
+
+    val leaderboard by platformVm.leaderboard.collectAsStateWithLifecycle()
+    val customQuestionRecords by platformVm.customQuestionRecords.collectAsStateWithLifecycle()
+    val customQuestions by platformVm.customQuestions.collectAsStateWithLifecycle()
+    val announcements by platformVm.announcements.collectAsStateWithLifecycle()
+    val planConfig by platformVm.planConfig.collectAsStateWithLifecycle()
+    val searchHistoryRecords by platformVm.searchHistory.collectAsStateWithLifecycle()
+    val platformToast by platformVm.toast.collectAsStateWithLifecycle()
 
     val aiLevel by aiVm.selectedLevel.collectAsStateWithLifecycle()
     val senseiMessages by aiVm.senseiMessages.collectAsStateWithLifecycle()
@@ -237,6 +269,20 @@ private fun AuthenticatedAppShell(
     val weaknesses = (weaknessesState as? DataState.Success)?.data.orEmpty()
 
     val activeLevel = StudyLevel.entries.firstOrNull { it.code == profile?.activeLevel } ?: StudyLevel.N5
+    val totalBankQuestions = remember(customQuestions) {
+        val ids = HashSet<String>()
+        QuestionBank.allQuestions.forEach { ids.add(it.id) }
+        customQuestions.forEach { ids.add(it.id) }
+        ids.size
+    }
+    val unreadNotifCount = remember(announcements, srsCards, activityDays, profile) {
+        val now = System.currentTimeMillis()
+        val dueCount = srsCards.count { it.nextReviewAtMillis <= now }
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val todayAns = activityDays.firstOrNull { it.dateKey == todayKey }?.questionsAnswered ?: 0L
+        val targetGap = if (todayAns < (profile?.dailyTargetQuestions ?: 20L)) 1 else 0
+        announcements.size + (if (dueCount > 0) 1 else 0) + targetGap
+    }
 
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var activeSubScreen by remember { mutableStateOf<QuickDestination?>(null) }
@@ -248,6 +294,12 @@ private fun AuthenticatedAppShell(
             appVm.clearToast()
         }
     }
+    LaunchedEffect(platformToast) {
+        platformToast?.let {
+            snackbarHostState.showSnackbar(it)
+            platformVm.clearToast()
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -257,7 +309,7 @@ private fun AuthenticatedAppShell(
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = {
                 SnackbarHost(snackbarHostState) { data ->
@@ -352,6 +404,8 @@ private fun AuthenticatedAppShell(
                             )
                             QuickDestination.DICTIONARY -> SmartDictionaryScreen(
                                 bookmarks = bookmarks,
+                                searchHistory = searchHistoryRecords.map { it.query },
+                                onRecordSearch = { platformVm.recordSearch(it) },
                                 onToggleBookmark = { key, type, term, reading, meaning, lvl, saved ->
                                     appVm.toggleBookmark(key, type, term, reading, meaning, lvl, saved)
                                 },
@@ -373,6 +427,10 @@ private fun AuthenticatedAppShell(
                                 onRateChange = { audioEngine.setRate(it) },
                                 onSpeakJapanese = { audioEngine.speak(it) },
                                 onReplay = { audioEngine.replay() },
+                                onBack = { activeSubScreen = null }
+                            )
+                            QuickDestination.SPEAKING -> SpeakingStudioScreen(
+                                onSpeakJapanese = { audioEngine.speak(it) },
                                 onBack = { activeSubScreen = null }
                             )
                             QuickDestination.CAREER -> JapanCareerScreen(
@@ -398,8 +456,69 @@ private fun AuthenticatedAppShell(
                                 activeLevel = activeLevel,
                                 onSaveNote = { id, title, body, lvl -> appVm.saveNote(id, title, body, lvl) },
                                 onDeleteNote = { id -> appVm.deleteNote(id) },
-                                onBack = { activeSubScreen = null },
-                                isGuestMode = isGuestMode
+                                onBack = { activeSubScreen = null }
+                            )
+                            QuickDestination.AI_SENSEI -> {
+                                BackHandler { activeSubScreen = null }
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    SubScreenTopBar(
+                                        title = "AI Sensei",
+                                        subtitle = "Tutor pribadi & simulasi percakapan Jepang",
+                                        onBack = { activeSubScreen = null }
+                                    )
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        AiSenseiScreen(
+                                            selectedLevel = aiLevel,
+                                            senseiMessages = senseiMessages,
+                                            senseiState = senseiState,
+                                            activeScenario = activeScenario,
+                                            roleplayMessages = roleplayMessages,
+                                            roleplayState = roleplayState,
+                                            onLevelChange = { aiVm.setLevel(it) },
+                                            onSendSenseiPrompt = { aiVm.sendSenseiPrompt(it) },
+                                            onClearSenseiChat = { aiVm.clearSenseiChat() },
+                                            onStartScenario = { aiVm.startScenario(it) },
+                                            onSendRoleplayTurn = { aiVm.sendRoleplayTurn(it) },
+                                            onSpeakJapanese = { audioEngine.speak(it) }
+                                        )
+                                    }
+                                }
+                            }
+                            QuickDestination.NOTIFICATIONS -> NotificationsScreen(
+                                profile = profile,
+                                activityDays = activityDays,
+                                srsCards = srsCards,
+                                announcements = announcements,
+                                onOpenFlashcards = { activeSubScreen = QuickDestination.FLASHCARDS },
+                                onBack = { activeSubScreen = null }
+                            )
+                            QuickDestination.PREMIUM -> PremiumScreen(
+                                profile = profile,
+                                planConfig = planConfig,
+                                onBack = { activeSubScreen = null }
+                            )
+                            QuickDestination.CERTIFICATE -> CertificateScreen(
+                                profile = profile,
+                                examResults = examResults,
+                                onIssueCertificate = { platformVm.issueCertificate(profile, examResults.size) },
+                                onBack = { activeSubScreen = null }
+                            )
+                            QuickDestination.ADMIN_PANEL -> AdminPanelScreen(
+                                isAdmin = isAdmin,
+                                leaderboard = leaderboard,
+                                customQuestions = customQuestionRecords,
+                                announcements = announcements,
+                                planConfig = planConfig,
+                                onAddQuestion = { id, lvl, cat, diff, tag, prompt, opts, correct, expl ->
+                                    platformVm.addCustomQuestion(id, lvl, cat, diff, tag, prompt, opts, correct, expl)
+                                },
+                                onDeleteQuestion = { platformVm.deleteCustomQuestion(it) },
+                                onBulkImportJson = { platformVm.bulkImportJson(it) },
+                                onAddDictionary = { w, r, rm, m, lvl -> platformVm.addDictionaryEntry(w, r, rm, m, lvl) },
+                                onAddAnnouncement = { t, b, p -> platformVm.addAnnouncement(t, b, p) },
+                                onDeleteAnnouncement = { platformVm.deleteAnnouncement(it) },
+                                onUpdatePlanConfig = { lim, price, hl -> platformVm.updatePlanConfig(lim, price, hl) },
+                                onBack = { activeSubScreen = null }
                             )
                         }
                     } else {
@@ -409,14 +528,16 @@ private fun AuthenticatedAppShell(
                                 activityDays = activityDays,
                                 weaknesses = weaknesses,
                                 srsCards = srsCards,
+                                totalBankQuestions = totalBankQuestions,
+                                unreadNotificationCount = unreadNotifCount,
+                                isAdmin = isAdmin,
                                 onLevelChange = { lvl ->
                                     appVm.setActiveLevel(lvl)
                                     aiVm.setLevel(lvl)
                                 },
                                 onOpenQuick = { dest -> activeSubScreen = dest },
                                 onOpenLearning = { selectedTab = MainTab.LEARNING },
-                                onOpenPractice = { selectedTab = MainTab.PRACTICE },
-                                onOpenAiSensei = { selectedTab = MainTab.AI_SENSEI }
+                                onOpenPractice = { selectedTab = MainTab.PRACTICE }
                             )
                             MainTab.LEARNING -> LearningScreen(
                                 activeLevel = activeLevel,
@@ -435,6 +556,16 @@ private fun AuthenticatedAppShell(
                                     selectedTab = MainTab.PRACTICE
                                     appVm.startQuizSession("${ch.level.code} • ${ch.title}", ch.level, "CHAPTER", qs.shuffled())
                                 },
+                                onStartJftExam = {
+                                    selectedTab = MainTab.PRACTICE
+                                    appVm.startQuizSession(
+                                        "Simulasi Ujian JFT-Basic",
+                                        StudyLevel.JFT,
+                                        "EXAM_JFT",
+                                        QuestionBank.filterQuestions(level = StudyLevel.JFT).shuffled(),
+                                        480
+                                    )
+                                },
                                 onOpenQuick = { dest -> activeSubScreen = dest },
                                 onChapterViewed = { title -> appVm.markLastLesson(title) }
                             )
@@ -443,6 +574,7 @@ private fun AuthenticatedAppShell(
                                 examResults = examResults,
                                 wrongIds = appVm.currentWrongQuestionIds(),
                                 activeSession = quizSession,
+                                extraQuestions = customQuestions,
                                 onStartSession = { title, lvl, mode, qs, timer ->
                                     appVm.startQuizSession(title, lvl, mode, qs, timer)
                                 },
@@ -453,43 +585,21 @@ private fun AuthenticatedAppShell(
                                 onCloseSession = { appVm.closeQuizSession() },
                                 onSpeakJapanese = { audioEngine.speak(it) }
                             )
-                            MainTab.AI_SENSEI -> AiSenseiScreen(
-                                selectedLevel = aiLevel,
-                                senseiMessages = senseiMessages,
-                                senseiState = senseiState,
-                                activeScenario = activeScenario,
-                                roleplayMessages = roleplayMessages,
-                                roleplayState = roleplayState,
-                                onLevelChange = { aiVm.setLevel(it) },
-                                onSendSenseiPrompt = { aiVm.sendSenseiPrompt(it) },
-                                onClearSenseiChat = { aiVm.clearSenseiChat() },
-                                onStartScenario = { aiVm.startScenario(it) },
-                                onSendRoleplayTurn = { aiVm.sendRoleplayTurn(it) },
-                                onSpeakJapanese = { audioEngine.speak(it) }
+                            MainTab.LEADERBOARD -> LeaderboardScreen(
+                                entries = leaderboard,
+                                currentUserId = uid
                             )
                             MainTab.PROFILE -> ProfileScreen(
                                 email = email,
                                 profile = profile,
                                 bookmarks = bookmarks,
                                 notes = notes,
+                                isAdmin = isAdmin,
                                 onUpdateSettings = { name, target, rem -> appVm.updateSettings(name, target, rem) },
                                 onOpenQuick = { dest -> activeSubScreen = dest },
                                 onSignOut = {
                                     signOutUser(credentialManager, scope)
-                                },
-                                isGuestMode = isGuestMode,
-                                onSignInGoogle = {
-                                    onGoogleSignInClicked(
-                                        context = context,
-                                        credentialManager = credentialManager,
-                                        onAuthSuccess = onAuthSuccess,
-                                        onAuthError = { msg ->
-                                            scope.launch { snackbarHostState.showSnackbar(msg) }
-                                        },
-                                        scope = scope
-                                    )
-                                },
-                                onBackToWelcome = onExitGuest
+                                }
                             )
                         }
                     }

@@ -8,7 +8,7 @@ import com.example.data.StudyLevel
 import com.example.firebase.ActivityDayRecord
 import com.example.firebase.BookmarkRecord
 import com.example.firebase.ExamResultRecord
-import com.example.firebase.NihonverseStore
+import com.example.firebase.NihonverseRepository
 import com.example.firebase.SrsCardRecord
 import com.example.firebase.StudyNoteRecord
 import com.example.firebase.UserProfileRecord
@@ -51,10 +51,9 @@ data class ActiveQuizSession(
 )
 
 class NihonverseViewModel(
-    private val repository: NihonverseStore,
+    private val repository: NihonverseRepository,
     private val userId: String,
-    displayName: String,
-    private val isCloudAccount: Boolean = true
+    displayName: String
 ) : ViewModel() {
 
     private fun <T> observeSafe(
@@ -210,9 +209,7 @@ class NihonverseViewModel(
         }
         viewModelScope.launch {
             repository.saveNote(noteId, title, body, level.code)
-                .onSuccess {
-                    _toastMessage.value = if (isCloudAccount) "Catatan tersimpan ke cloud." else "Catatan tersimpan di perangkat."
-                }
+                .onSuccess { _toastMessage.value = "Catatan tersimpan ke cloud." }
                 .onFailure { _toastMessage.value = it.localizedMessage ?: "Gagal menyimpan catatan." }
         }
     }

@@ -152,6 +152,22 @@ fun KanjiWritingScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MidnightNavy)
+                                .border(1.5.dp, GoldBorder, RoundedCornerShape(18.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = kanji.character,
+                                fontSize = 46.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SoftGold
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             GoldPillBadge(text = "${kanji.level.title} • ${kanji.strokeCount} coretan")
                             Spacer(Modifier.height(6.dp))
@@ -261,6 +277,54 @@ fun KanjiWritingScreen(
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
                     )
+                }
+            }
+
+            // Urutan Coretan (progressive stroke step thumbnails)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Urutan Coretan (${kanji.strokes.size} langkah)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = SoftGold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(kanji.strokes.indices.toList()) { stepIdx ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MidnightNavy,
+                                border = BorderStroke(1.dp, GoldBorder),
+                                modifier = Modifier.size(62.dp)
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                                        val cw = size.width
+                                        val ch = size.height
+                                        for (s in 0..stepIdx) {
+                                            val pts = kanji.strokes[s].points
+                                            if (pts.size >= 2) {
+                                                val path = Path().apply {
+                                                    moveTo(pts.first().first * cw, pts.first().second * ch)
+                                                    pts.drop(1).forEach { lineTo(it.first * cw, it.second * ch) }
+                                                }
+                                                drawPath(
+                                                    path = path,
+                                                    color = if (s == stepIdx) ChampagneGold else OffWhite.copy(alpha = 0.45f),
+                                                    style = Stroke(width = if (s == stepIdx) 5.5f else 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = "${stepIdx + 1}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                        color = SoftGold,
+                                        modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

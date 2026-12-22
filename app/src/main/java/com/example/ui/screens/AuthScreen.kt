@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -30,8 +29,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.onGoogleSignInClicked
 import com.example.ui.components.GlassGoldCard
 import com.example.ui.components.GoldPillBadge
@@ -67,7 +67,6 @@ import com.example.ui.theme.SoftGold
 
 @Composable
 fun AuthScreen(
-    onContinueAsGuest: () -> Unit,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
@@ -76,6 +75,16 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = onAuthSuccess,
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -127,37 +136,37 @@ fun AuthScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.nihonverse_icon_clean),
-                        contentDescription = "Logo Nihonverse",
+                        contentDescription = "Logo 日本語 MASTER",
                         modifier = Modifier.size(66.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
 
                 Spacer(Modifier.height(20.dp))
-                GoldPillBadge(text = "JLPT N5–N1  •  JFT-BASIC  •  IRODORI")
+                GoldPillBadge(text = "MIDNIGHT GOLD  •  JLPT N5–N1  •  JFT-BASIC")
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "NIHONVERSE",
+                    text = "日本語 MASTER",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 34.sp,
-                        letterSpacing = 3.sp
+                        fontSize = 32.sp,
+                        letterSpacing = 2.sp
                     ),
                     color = SoftGold,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Master Japanese. Unlock Your Future.",
+                    text = "Learn Japanese. Master the Language. Build Your Future in Japan.",
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        letterSpacing = 0.5.sp
+                        letterSpacing = 0.3.sp
                     ),
                     color = OffWhite.copy(alpha = 0.88f),
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Platform belajar bahasa Jepang premium dengan materi JLPT N5–N1, AI Sensei, audio shadowing, dan persiapan kerja Jepang.",
+                    text = "Platform belajar bahasa Jepang lengkap dengan JLPT N5–N1, JFT-Basic, animasi stroke Kanji, listening, speaking, AI Sensei, leaderboard, dan sinkronisasi akun.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedGray,
                     textAlign = TextAlign.Center,
@@ -205,35 +214,6 @@ fun AuthScreen(
                 }
 
                 Button(
-                    onClick = onContinueAsGuest,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("start_learning_button"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ChampagneGold,
-                        contentColor = DeepBlack
-                    )
-                ) {
-                    Text(
-                        text = "SELAMAT MENGERJAKAN",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                TextButton(
                     onClick = {
                         errorMessage = null
                         isLoading = true
@@ -255,39 +235,45 @@ fun AuthScreen(
                         )
                     },
                     enabled = !isLoading,
-                    modifier = Modifier.testTag("google_sign_in_button")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("google_sign_in_button"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ChampagneGold,
+                        contentColor = DeepBlack,
+                        disabledContainerColor = ChampagneGold.copy(alpha = 0.45f)
+                    )
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = SoftGold,
-                            strokeWidth = 2.dp
+                            modifier = Modifier.size(22.dp),
+                            color = DeepBlack,
+                            strokeWidth = 2.5.dp
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Menghubungkan akun Google...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SoftGold
+                            text = "Menghubungkan akun...",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Verified,
                             contentDescription = null,
-                            tint = SoftGold.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Opsional: Masuk dengan Google untuk sinkron cloud",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SoftGold.copy(alpha = 0.85f)
+                            text = "Masuk dengan Google",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Langsung belajar tanpa login. Progres tersimpan otomatis di perangkat Anda.",
+                    text = "Autentikasi aman menggunakan Google Sign-In (Credential Manager). Registrasi email/password belum digunakan pada build backend ini.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedGray,
                     textAlign = TextAlign.Center

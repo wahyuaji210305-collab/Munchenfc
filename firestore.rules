@@ -22,6 +22,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'oyhdhfgk@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -47,6 +53,8 @@ service cloud.firestore {
         (!('lastLessonTitle' in data) || (data.lastLessonTitle is string && data.lastLessonTitle.size() <= 200)) &&
         (!('unlockedBadges' in data) || (data.unlockedBadges is list && data.unlockedBadges.size() <= 30 && (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string))) &&
         (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        (!('plan' in data) || data.plan in ['FREE', 'PREMIUM']) &&
+        (!('totalStudySeconds' in data) || (data.totalStudySeconds is int && data.totalStudySeconds >= 0 && data.totalStudySeconds <= 100000000)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -130,7 +138,8 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
         isValidId(userId) &&
         incoming().keys().hasAll(['userId', 'displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'totalXp', 'totalAnswered', 'totalCorrect', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'totalStudySeconds', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'plan', 'createdAt', 'updatedAt']) &&
+        (!('plan' in incoming()) || incoming().plan == 'FREE') &&
         isValidUserProfile(incoming());
 
       allow update: if isOwner(userId) &&
@@ -138,7 +147,8 @@ service cloud.firestore {
         isValidUserProfile(incoming()) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'updatedAt']);
+        (!('plan' in incoming()) || incoming().plan == existing().get('plan', 'FREE')) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeLevel', 'dailyTargetQuestions', 'streakDays', 'lastStudyDate', 'totalXp', 'totalAnswered', 'totalCorrect', 'totalStudySeconds', 'lastLessonTitle', 'unlockedBadges', 'reminderEnabled', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -242,6 +252,73 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['attemptCount', 'wrongCount', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(categoryKey);
       }
+
+      match /searchHistory/{entryId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidId(entryId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().query is string && incoming().query.size() >= 1 && incoming().query.size() <= 80 &&
+          isValidTimestamp(incoming().createdAt);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /certificates/{certId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(certId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().displayName is string && incoming().displayName.size() <= 100 &&
+          isValidLevel(incoming().level) &&
+          incoming().totalXp is int && incoming().totalXp >= 0 &&
+          incoming().accuracyPercent is int && incoming().accuracyPercent >= 0 && incoming().accuracyPercent <= 100 &&
+          incoming().examsCompleted is int && incoming().examsCompleted >= 0 &&
+          isValidTimestamp(incoming().issuedAt);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(certId);
+      }
+    }
+
+    // Public-to-signed-in leaderboard summary (owner-only write)
+    match /leaderboard/{userId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 100 &&
+        isValidLevel(incoming().activeLevel) &&
+        incoming().totalXp is int && incoming().totalXp >= 0 && incoming().totalXp <= 10000000 &&
+        incoming().streakDays is int && incoming().streakDays >= 0 && incoming().streakDays <= 10000 &&
+        incoming().accuracyPercent is int && incoming().accuracyPercent >= 0 && incoming().accuracyPercent <= 100 &&
+        incoming().totalAnswered is int && incoming().totalAnswered >= 0 && incoming().totalAnswered <= 10000000 &&
+        isValidTimestamp(incoming().updatedAt);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Admin-managed content collections (signed-in read, verified admin write)
+    match /questions/{questionId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /dictionary/{entryId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /announcements/{annId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /appConfig/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
   }
 }

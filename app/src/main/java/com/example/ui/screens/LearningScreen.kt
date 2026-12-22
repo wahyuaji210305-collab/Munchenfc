@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,16 +23,22 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,14 +70,18 @@ import com.example.ui.components.GlassGoldCard
 import com.example.ui.components.GoldOutlineButton
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
+import com.example.ui.components.LevelColorBadge
 import com.example.ui.components.LevelSelectorChip
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.levelAccentColor
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.GoldBorder
 import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.LevelJftColor
 import com.example.ui.theme.MidnightNavy
 import com.example.ui.theme.MutedGray
+import com.example.ui.theme.NavyElevated
 import com.example.ui.theme.OffWhite
 import com.example.ui.theme.SoftGold
 
@@ -81,9 +93,13 @@ fun LearningScreen(
     onSpeakJapanese: (String) -> Unit,
     onToggleBookmark: (String, String, String, String?, String, StudyLevel, Boolean) -> Unit,
     onStartChapterQuiz: (LessonChapter) -> Unit,
+    onStartJftExam: () -> Unit,
     onOpenQuick: (QuickDestination) -> Unit,
     onChapterViewed: (String) -> Unit
 ) {
+    var programMode by remember(activeLevel) {
+        mutableStateOf(if (activeLevel == StudyLevel.JFT) "JFT" else "JLPT")
+    }
     var selectedCategory by remember { mutableStateOf<SkillCategory?>(null) }
     var expandedChapterId by remember { mutableStateOf<String?>(null) }
 
@@ -93,6 +109,15 @@ fun LearningScreen(
         }
     }
     val bookmarkTerms = remember(bookmarks) { bookmarks.map { it.term }.toSet() }
+
+    val jftCompetencies = remember {
+        listOf(
+            Triple("Script & Vocabulary", "Huruf, kanji dasar & kosakata kehidupan sehari-hari.", Icons.Default.Translate),
+            Triple("Conversation & Expression", "Percakapan sopan, salam, & ungkapan praktis kerja.", Icons.Default.ChatBubbleOutline),
+            Triple("Listening Comprehension", "Memahami pengumuman, instruksi & dialog audio.", Icons.Default.Headphones),
+            Triple("Reading Comprehension", "Membaca papan tanda, pesan, & panduan hidup Jepang.", Icons.AutoMirrored.Filled.MenuBook)
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -110,64 +135,175 @@ fun LearningScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "JLPT N5–N1 serta jalur terpisah JFT-Basic berbasis IRODORI.",
+                    text = "Pilih jalur JLPT N5–N1 atau program khusus JFT-Basic (IRODORI).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedGray
                 )
             }
         }
 
-        // Level tabs
+        // Program Mode Switcher: JLPT vs JFT-Basic
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(StudyLevel.entries) { lvl ->
-                    LevelSelectorChip(
-                        label = if (lvl == StudyLevel.JFT) "JFT-Basic" else lvl.code,
-                        selected = lvl == activeLevel,
-                        onClick = {
-                            onLevelChange(lvl)
-                            expandedChapterId = null
-                        }
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LevelSelectorChip(
+                    label = "JLPT N5–N1",
+                    selected = programMode == "JLPT",
+                    onClick = {
+                        programMode = "JLPT"
+                        if (activeLevel == StudyLevel.JFT) onLevelChange(StudyLevel.N5)
+                    },
+                    modifier = Modifier.weight(1f),
+                    minHeight = 44.dp
+                )
+                LevelSelectorChip(
+                    label = "JFT-Basic",
+                    selected = programMode == "JFT",
+                    onClick = {
+                        programMode = "JFT"
+                        onLevelChange(StudyLevel.JFT)
+                        expandedChapterId = null
+                    },
+                    modifier = Modifier.weight(1f),
+                    minHeight = 44.dp
+                )
             }
         }
 
-        // Active Level Summary Card
-        item {
-            GlassGoldCard(highlightBorder = true) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Color-coded JLPT N5–N1 Selector Cards (matches reference design)
+        if (programMode == "JLPT") {
+            item {
+                SectionHeader(title = "Pilih Level JLPT")
+            }
+            items(listOf(StudyLevel.N5, StudyLevel.N4, StudyLevel.N3, StudyLevel.N2, StudyLevel.N1)) { lvl ->
+                val selected = lvl == activeLevel
+                val accent = levelAccentColor(lvl)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            onLevelChange(lvl)
+                            expandedChapterId = null
+                        }
+                        .testTag("jlpt_selector_${lvl.code.lowercase()}"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (selected) NavyElevated else MidnightNavy,
+                    border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) accent else HairlineBorder)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        GoldPillBadge(text = if (activeLevel == StudyLevel.JFT) "JALUR IRODORI • A2" else activeLevel.subtitleId.uppercase())
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = activeLevel.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = OffWhite
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = activeLevel.descriptionId,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MutedGray
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LevelColorBadge(level = lvl, size = 50.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = lvl.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = OffWhite
+                                )
+                                GoldPillBadge(
+                                    text = lvl.subtitleId,
+                                    backgroundColor = accent.copy(alpha = 0.16f),
+                                    contentColor = accent,
+                                    borderColor = accent.copy(alpha = 0.45f)
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = lvl.descriptionId,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedGray
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "${QuestionBank.countByLevel(lvl)}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = accent
+                            )
+                            Text("soal", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = if (selected) accent else MutedGray
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "${QuestionBank.countByLevel(activeLevel)}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = ChampagneGold
-                        )
-                        Text(
-                            text = "soal aktif",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MutedGray
-                        )
+                }
+            }
+        } else {
+            // Dedicated JFT-Basic Hub
+            item {
+                GlassGoldCard(highlightBorder = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LevelColorBadge(level = StudyLevel.JFT, size = 54.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            GoldPillBadge(
+                                text = "PROGRAM TERPISAH • IRODORI A2",
+                                backgroundColor = LevelJftColor.copy(alpha = 0.16f),
+                                contentColor = LevelJftColor,
+                                borderColor = LevelJftColor.copy(alpha = 0.5f)
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Kurikulum JFT-Basic",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = OffWhite
+                            )
+                            Text(
+                                text = "Fokus komunikasi kehidupan & dunia kerja di Jepang. Bukan salinan kurikulum JLPT.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedGray
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    GoldPrimaryButton(
+                        text = "Simulasi Ujian JFT-Basic (${QuestionBank.countByLevel(StudyLevel.JFT)} soal)",
+                        onClick = onStartJftExam,
+                        icon = Icons.Default.WorkspacePremium,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "start_jft_exam_button"
+                    )
+                }
+            }
+
+            item {
+                SectionHeader(title = "4 Kompetensi Resmi JFT-Basic")
+            }
+            items(jftCompetencies) { (title, desc, icon) ->
+                GlassGoldCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LevelJftColor.copy(alpha = 0.15f))
+                                .border(1.dp, LevelJftColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = title, tint = LevelJftColor, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = OffWhite)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MutedGray)
+                        }
                     }
                 }
             }
@@ -186,7 +322,7 @@ fun LearningScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_japan_career_banner),
-                    contentDescription = "Karier dan Kehidupan di Jepang",
+                    contentDescription = "Persiapan Kerja dan Kehidupan di Jepang",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -195,9 +331,9 @@ fun LearningScreen(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                0f to DeepBlack.copy(alpha = 0.90f),
-                                0.7f to DeepBlack.copy(alpha = 0.55f),
-                                1f to DeepBlack.copy(alpha = 0.30f)
+                                0f to DeepBlack.copy(alpha = 0.92f),
+                                0.7f to DeepBlack.copy(alpha = 0.56f),
+                                1f to DeepBlack.copy(alpha = 0.28f)
                             )
                         )
                 )
@@ -212,12 +348,12 @@ fun LearningScreen(
                         GoldPillBadge(text = "10 SEKTOR KERJA & KEHIDUPAN")
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Japanese Life & Career",
+                            text = "Persiapan Kerja Jepang",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = OffWhite
                         )
                         Text(
-                            text = "Pabrik, Restoran, Hotel, Kaigo, RS & Hou-Ren-So",
+                            text = "Pabrik, Restoran, Hotel, Kaigo, Konstruksi & Hou-Ren-So",
                             style = MaterialTheme.typography.bodySmall,
                             color = SoftGold.copy(alpha = 0.85f)
                         )
@@ -227,16 +363,17 @@ fun LearningScreen(
             }
         }
 
-        // Studio shortcuts
+        // Studio shortcuts (4 core interactive skills)
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioShortcut("Reading", Icons.AutoMirrored.Filled.MenuBook, { onOpenQuick(QuickDestination.READING) }, Modifier.weight(1f))
                 StudioShortcut("Kanji", Icons.Default.Draw, { onOpenQuick(QuickDestination.KANJI_WRITING) }, Modifier.weight(1f))
-                StudioShortcut("Shadowing", Icons.Default.GraphicEq, { onOpenQuick(QuickDestination.SHADOWING) }, Modifier.weight(1f))
+                StudioShortcut("Listening", Icons.Default.GraphicEq, { onOpenQuick(QuickDestination.SHADOWING) }, Modifier.weight(1f))
+                StudioShortcut("Speaking", Icons.Default.Mic, { onOpenQuick(QuickDestination.SPEAKING) }, Modifier.weight(1f))
             }
         }
 
-        // Category Filter
+        // Category Filter & Chapters for active level
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(title = "Bab & Materi ${activeLevel.code}")
@@ -265,7 +402,7 @@ fun LearningScreen(
             item {
                 GlassGoldCard {
                     Text(
-                        text = "Belum ada bab khusus kategori ${selectedCategory?.labelId ?: ""} pada ${activeLevel.title}. Gunakan filter Semua atau minta AI Sensei menyusun materi tambahan.",
+                        text = "Belum ada bab khusus kategori ${selectedCategory?.labelId ?: ""} pada ${activeLevel.title}. Gunakan filter Semua atau tanya AI Sensei untuk materi tambahan.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MutedGray
                     )
@@ -298,17 +435,9 @@ fun LearningScreen(
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = chapter.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = OffWhite
-                            )
+                            Text(chapter.title, style = MaterialTheme.typography.titleMedium, color = OffWhite)
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = chapter.summaryId,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedGray
-                            )
+                            Text(chapter.summaryId, style = MaterialTheme.typography.bodySmall, color = MutedGray)
                         }
                         Icon(
                             imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -327,7 +456,7 @@ fun LearningScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MidnightNavy,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, HairlineBorder)
+                                border = BorderStroke(1.dp, HairlineBorder)
                             ) {
                                 Text(
                                     text = "Catatan Sensei: ${chapter.notesId}",
@@ -351,7 +480,7 @@ fun LearningScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MidnightNavy,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, HairlineBorder)
+                                    border = BorderStroke(1.dp, HairlineBorder)
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
@@ -411,16 +540,8 @@ fun LearningScreen(
                                             )
                                         }
                                         Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = entry.exampleJp,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = OffWhite
-                                        )
-                                        Text(
-                                            text = entry.exampleId,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MutedGray
-                                        )
+                                        Text(entry.exampleJp, style = MaterialTheme.typography.bodyMedium, color = OffWhite)
+                                        Text(entry.exampleId, style = MaterialTheme.typography.bodySmall, color = MutedGray)
                                     }
                                 }
                             }
@@ -442,14 +563,14 @@ fun LearningScreen(
 @Composable
 private fun StudioShortcut(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     GlassGoldCard(
         modifier = modifier,
         onClick = onClick,
-        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 10.dp)
+        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 6.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -459,7 +580,7 @@ private fun StudioShortcut(
             Icon(icon, contentDescription = label, tint = ChampagneGold, modifier = Modifier.size(22.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = OffWhite,
                 maxLines = 1
             )

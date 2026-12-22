@@ -70,8 +70,18 @@ import com.example.ui.components.GlassGoldCard
 import com.example.ui.components.GoldOutlineButton
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.ui.components.MonthlyCalendarGrid
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SubScreenTopBar
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.DeepBlack
@@ -91,16 +101,23 @@ fun ProfileScreen(
     profile: UserProfileRecord?,
     bookmarks: List<BookmarkRecord>,
     notes: List<StudyNoteRecord>,
+    isAdmin: Boolean = false,
+    isGuest: Boolean = false,
     onUpdateSettings: (String, Long, Boolean) -> Unit,
     onOpenQuick: (QuickDestination) -> Unit,
-    onSignOut: () -> Unit,
-    isGuestMode: Boolean = false,
-    onSignInGoogle: () -> Unit = {},
-    onBackToWelcome: () -> Unit = {}
+    onSignInClick: (() -> Unit)? = null,
+    onSignOut: () -> Unit
 ) {
-    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Pembelajar") }
+    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Learner") }
     var editTarget by remember(profile?.dailyTargetQuestions) { mutableStateOf((profile?.dailyTargetQuestions ?: 20L).toString()) }
     var reminder by remember(profile?.reminderEnabled) { mutableStateOf(profile?.reminderEnabled ?: false) }
+
+    val totalXp = profile?.totalXp?.toInt() ?: 0
+    val userLevel = (totalXp / 1000) + 1
+    val totalAnswered = profile?.totalAnswered?.toInt() ?: 0
+    val totalCorrect = profile?.totalCorrect?.toInt() ?: 0
+    val accuracy = if (totalAnswered > 0) (totalCorrect * 100) / totalAnswered else 0
+    val studyMinutes = ((profile?.totalStudySeconds ?: 0L) / 60L).toInt()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -112,24 +129,46 @@ fun ProfileScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(64.dp)
                             .clip(CircleShape)
                             .background(GoldWash)
-                            .border(1.5.dp, GoldBorder, CircleShape),
+                            .border(2.dp, ChampagneGold, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Person, contentDescription = "Profil", tint = SoftGold, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Default.Person, contentDescription = "Profil", tint = SoftGold, modifier = Modifier.size(34.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(profile?.displayName ?: "Pembelajar", style = MaterialTheme.typography.titleLarge, color = OffWhite)
+                        Text(profile?.displayName ?: "Pembelajar", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = OffWhite)
                         Text(
-                            text = if (isGuestMode) "Mode Lokal (Tanpa Login)" else (email ?: "Akun Google tersinkron"),
+                            text = if (isGuest) "Mode Lokal (tersimpan di perangkat)" else (email ?: "Akun Google tersinkron"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedGray
                         )
-                        Spacer(Modifier.height(4.dp))
-                        GoldPillBadge(text = "Level ${profile?.activeLevel ?: "N5"} • ${profile?.totalXp ?: 0} XP")
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GoldPillBadge(text = "Lv.$userLevel • ${profile?.activeLevel ?: "N5"}")
+                            GoldPillBadge(text = "GRATIS • PENUH")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$totalXp", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = SoftGold)
+                        Text("Total XP", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$accuracy%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = JadeSuccess)
+                        Text("Akurasi", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${studyMinutes}m", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ChampagneGold)
+                        Text("Waktu", style = MaterialTheme.typography.labelSmall, color = MutedGray)
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$totalAnswered", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = OffWhite)
+                        Text("Soal", style = MaterialTheme.typography.labelSmall, color = MutedGray)
                     }
                 }
             }
@@ -141,14 +180,30 @@ fun ProfileScreen(
         }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileTile("Weakness Lab", Icons.Default.Analytics, "Analisis skor", { onOpenQuick(QuickDestination.ANALYTICS) }, Modifier.weight(1f))
+                ProfileTile("Analisis Skor", Icons.Default.Analytics, "Weakness lab", { onOpenQuick(QuickDestination.ANALYTICS) }, Modifier.weight(1f))
                 ProfileTile("Kalender & Badge", Icons.Default.CalendarMonth, "${profile?.unlockedBadges?.size ?: 0} badge", { onOpenQuick(QuickDestination.CALENDAR) }, Modifier.weight(1f))
             }
         }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileTile("Sertifikat", Icons.Default.Verified, "Internal master", { onOpenQuick(QuickDestination.CERTIFICATE) }, Modifier.weight(1f))
+                ProfileTile("Akses Gratis", Icons.Default.WorkspacePremium, "100% terbuka", { onOpenQuick(QuickDestination.PREMIUM) }, Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileTile("Catatan Pribadi", Icons.Default.EditNote, "${notes.size} catatan", { onOpenQuick(QuickDestination.NOTES) }, Modifier.weight(1f))
+                ProfileTile("Notifikasi", Icons.Default.Notifications, "Pengingat & info", { onOpenQuick(QuickDestination.NOTIFICATIONS) }, Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileTile("Smart Review", Icons.Default.Style, "${bookmarks.size} bookmark", { onOpenQuick(QuickDestination.FLASHCARDS) }, Modifier.weight(1f))
+                if (isAdmin) {
+                    ProfileTile("Panel Admin", Icons.Default.AdminPanelSettings, "Kelola konten", { onOpenQuick(QuickDestination.ADMIN_PANEL) }, Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
 
@@ -233,20 +288,12 @@ fun ProfileScreen(
         }
 
         item {
-            if (isGuestMode) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldOutlineButton(
-                        text = "Masuk dengan Google (Sinkron Cloud)",
-                        onClick = onSignInGoogle,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    TextButton(
-                        onClick = onBackToWelcome,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Kembali ke Halaman Awal", color = MutedGray)
-                    }
-                }
+            if (isGuest && onSignInClick != null) {
+                GoldPrimaryButton(
+                    text = "Login Google (Opsional — Cloud Sync & Admin)",
+                    onClick = onSignInClick,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 GoldOutlineButton(
                     text = "Keluar dari Akun Google",
@@ -392,11 +439,18 @@ fun CalendarAndAchievementsScreen(
     val weeklyAnswered = remember(activityDays) {
         activityDays.takeLast(7).sumOf { it.questionsAnswered.toInt() }
     }
+    val activeDateKeys = remember(activityDays) {
+        activityDays.filter { it.questionsAnswered > 0 }.map { it.dateKey }.toSet()
+    }
+    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val initialCal = remember { Calendar.getInstance() }
+    var viewYear by remember { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
+    var viewMonth by remember { mutableIntStateOf(initialCal.get(Calendar.MONTH)) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
             title = "Kalender & Badge",
-            subtitle = "Streak belajar, riwayat aktivitas, & pencapaian",
+            subtitle = "Streak belajar, kalender bulanan, & pencapaian",
             onBack = onBack
         )
 
@@ -421,6 +475,27 @@ fun CalendarAndAchievementsScreen(
                             Text("Badge", style = MaterialTheme.typography.labelSmall, color = MutedGray)
                         }
                     }
+                }
+            }
+
+            item {
+                GlassGoldCard {
+                    MonthlyCalendarGrid(
+                        year = viewYear,
+                        monthZeroBased = viewMonth,
+                        activeDateKeys = activeDateKeys,
+                        todayKey = todayKey,
+                        onPreviousMonth = {
+                            if (viewMonth == 0) {
+                                viewMonth = 11; viewYear--
+                            } else viewMonth--
+                        },
+                        onNextMonth = {
+                            if (viewMonth == 11) {
+                                viewMonth = 0; viewYear++
+                            } else viewMonth++
+                        }
+                    )
                 }
             }
 
@@ -501,8 +576,7 @@ fun PersonalNotesScreen(
     activeLevel: StudyLevel,
     onSaveNote: (String?, String, String, StudyLevel) -> Unit,
     onDeleteNote: (String) -> Unit,
-    onBack: () -> Unit,
-    isGuestMode: Boolean = false
+    onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
@@ -553,7 +627,7 @@ fun PersonalNotesScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
             title = "Catatan Pribadi",
-            subtitle = if (isGuestMode) "Tersimpan di perangkat Anda" else "Tersinkron ke akun cloud Anda",
+            subtitle = "Tersinkron ke akun cloud Anda",
             onBack = onBack,
             trailing = {
                 IconButton(onClick = {

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Nihonverse"
+rootProject.name = "JapaneseMaster"
 
 include(":app")
