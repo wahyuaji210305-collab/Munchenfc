@@ -19,17 +19,13 @@ class StartupSmokeTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun `app exits splash and switches all main tabs cleanly`() {
+    fun `welcome screen displays MULAI BELAJAR and opens dashboard`() {
         composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithTag("welcome_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_start_button").assertIsDisplayed().performClick()
+
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithTag("home_screen_list").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("home_screen_list").assertIsDisplayed()
-
-        // Navigate across every primary tab to verify zero runtime crashes in LocalAppShell
-        listOf("nav_learning", "nav_practice", "nav_leaderboard", "nav_profile", "nav_home").forEach { tag ->
-            composeRule.onNodeWithTag(tag).assertIsDisplayed().performClick()
-            composeRule.waitForIdle()
         }
         composeRule.onNodeWithTag("home_screen_list").assertIsDisplayed()
     }

@@ -72,6 +72,8 @@ import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.LevelColorBadge
 import com.example.ui.components.LevelSelectorChip
+import com.example.ui.components.LocalAssetSlotBox
+import com.example.ui.components.MediaSlots
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.levelAccentColor
 import com.example.ui.theme.ChampagneGold
@@ -199,7 +201,16 @@ fun LearningScreen(
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LevelColorBadge(level = lvl, size = 50.dp)
+                        LocalAssetSlotBox(
+                            slotFileName = MediaSlots.jlptSlot(lvl.code),
+                            contentDescription = "Foto ${lvl.title}",
+                            shape = RoundedCornerShape(14.dp),
+                            showGoldBorder = selected,
+                            modifier = Modifier.size(54.dp),
+                            fallback = {
+                                LevelColorBadge(level = lvl, size = 54.dp)
+                            }
+                        )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
@@ -287,18 +298,32 @@ fun LearningScreen(
                 SectionHeader(title = "4 Kompetensi Resmi JFT-Basic")
             }
             items(jftCompetencies) { (title, desc, icon) ->
+                val jftSlot = when {
+                    title.startsWith("Script") -> MediaSlots.MAKAN
+                    title.startsWith("Conversation") -> MediaSlots.PERCAKAPAN
+                    title.startsWith("Reading") -> MediaSlots.BELANJA_STASIUN
+                    else -> MediaSlots.PERCAKAPAN
+                }
                 GlassGoldCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
+                        LocalAssetSlotBox(
+                            slotFileName = jftSlot,
+                            contentDescription = title,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(LevelJftColor.copy(alpha = 0.15f))
+                                .size(48.dp)
                                 .border(1.dp, LevelJftColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, contentDescription = title, tint = LevelJftColor, modifier = Modifier.size(22.dp))
-                        }
+                            fallback = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(LevelJftColor.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(icon, contentDescription = title, tint = LevelJftColor, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = OffWhite)

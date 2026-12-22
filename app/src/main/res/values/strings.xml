@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">日本語 Master</string>
+    <string name="welcome_cta_start">MULAI BELAJAR</string>
+    <string name="welcome_background_desc">Selamat datang di 日本語 MASTER dengan ilustrasi karakter kimono, sakura, bulan, Gunung Fuji, dan gerbang torii</string>
 </resources>

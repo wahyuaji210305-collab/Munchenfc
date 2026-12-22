@@ -1,8 +1,16 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,13 +79,19 @@ import com.example.ui.components.GoldOutlineButton
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import com.example.ui.components.LocalAssetSlotBox
+import com.example.ui.components.MediaSlots
 import com.example.ui.components.MonthlyCalendarGrid
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SubScreenTopBar
+import com.example.ui.components.loadUserProfileBitmap
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -103,14 +117,31 @@ fun ProfileScreen(
     notes: List<StudyNoteRecord>,
     isAdmin: Boolean = false,
     isGuest: Boolean = false,
+    profilePhotoPath: String? = null,
+    scheduleText: String = "Sen • Rab • Jum — 19:30",
+    onPickProfilePhoto: ((Uri) -> Unit)? = null,
+    onUpdateSchedule: ((String) -> Unit)? = null,
+    onExportBackupJson: (() -> String)? = null,
     onUpdateSettings: (String, Long, Boolean) -> Unit,
     onOpenQuick: (QuickDestination) -> Unit,
     onSignInClick: (() -> Unit)? = null,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit = {}
 ) {
-    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Learner") }
+    val context = LocalContext.current
+    var editName by remember(profile?.displayName) { mutableStateOf(profile?.displayName ?: "Pembelajar") }
     var editTarget by remember(profile?.dailyTargetQuestions) { mutableStateOf((profile?.dailyTargetQuestions ?: 20L).toString()) }
+    var editSchedule by remember(scheduleText) { mutableStateOf(scheduleText) }
     var reminder by remember(profile?.reminderEnabled) { mutableStateOf(profile?.reminderEnabled ?: false) }
+    var backupCopied by remember { mutableStateOf(false) }
+
+    val avatarBitmap = remember(profilePhotoPath) { loadUserProfileBitmap(context, profilePhotoPath, maxDim = 256) }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onPickProfilePhoto?.invoke(uri)
+        }
+    }
 
     val totalXp = profile?.totalXp?.toInt() ?: 0
     val userLevel = (totalXp / 1000) + 1
@@ -129,26 +160,60 @@ fun ProfileScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(68.dp)
                             .clip(CircleShape)
                             .background(GoldWash)
-                            .border(2.dp, ChampagneGold, CircleShape),
+                            .border(2.dp, ChampagneGold, CircleShape)
+                            .clickable(enabled = onPickProfilePhoto != null) {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Person, contentDescription = "Profil", tint = SoftGold, modifier = Modifier.size(34.dp))
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = "Foto profil pengguna",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(Icons.Default.Person, contentDescription = "Profil", tint = SoftGold, modifier = Modifier.size(34.dp))
+                        }
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(profile?.displayName ?: "Pembelajar", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = OffWhite)
                         Text(
-                            text = if (isGuest) "Mode Lokal (tersimpan di perangkat)" else (email ?: "Akun Google tersinkron"),
+                            text = "Tersimpan otomatis di perangkat",
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedGray
                         )
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             GoldPillBadge(text = "Lv.$userLevel • ${profile?.activeLevel ?: "N5"}")
-                            GoldPillBadge(text = "GRATIS • PENUH")
+                            if (onPickProfilePhoto != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = NavyElevated,
+                                    border = BorderStroke(1.dp, GoldBorder),
+                                    modifier = Modifier.clickable {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Default.CameraAlt, contentDescription = "Ganti foto profil", tint = SoftGold, modifier = Modifier.size(12.dp))
+                                        Text("Ganti Foto", style = MaterialTheme.typography.labelSmall, color = SoftGold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -187,23 +252,18 @@ fun ProfileScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileTile("Sertifikat", Icons.Default.Verified, "Internal master", { onOpenQuick(QuickDestination.CERTIFICATE) }, Modifier.weight(1f))
-                ProfileTile("Akses Gratis", Icons.Default.WorkspacePremium, "100% terbuka", { onOpenQuick(QuickDestination.PREMIUM) }, Modifier.weight(1f))
-            }
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileTile("Catatan Pribadi", Icons.Default.EditNote, "${notes.size} catatan", { onOpenQuick(QuickDestination.NOTES) }, Modifier.weight(1f))
-                ProfileTile("Notifikasi", Icons.Default.Notifications, "Pengingat & info", { onOpenQuick(QuickDestination.NOTIFICATIONS) }, Modifier.weight(1f))
             }
         }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileTile("Notifikasi", Icons.Default.Notifications, "Pengingat & info", { onOpenQuick(QuickDestination.NOTIFICATIONS) }, Modifier.weight(1f))
                 ProfileTile("Smart Review", Icons.Default.Style, "${bookmarks.size} bookmark", { onOpenQuick(QuickDestination.FLASHCARDS) }, Modifier.weight(1f))
-                if (isAdmin) {
-                    ProfileTile("Panel Admin", Icons.Default.AdminPanelSettings, "Kelola konten", { onOpenQuick(QuickDestination.ADMIN_PANEL) }, Modifier.weight(1f))
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
+            }
+        }
+        if (isAdmin) {
+            item {
+                ProfileTile("Panel Admin", Icons.Default.AdminPanelSettings, "Kelola konten", { onOpenQuick(QuickDestination.ADMIN_PANEL) }, Modifier.fillMaxWidth())
             }
         }
 
@@ -238,6 +298,19 @@ fun ProfileScreen(
                     )
                 )
                 Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = editSchedule,
+                    onValueChange = { editSchedule = it },
+                    label = { Text("Jadwal Belajar (contoh: Sen • Rab • Jum — 19:30)", color = MutedGray) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ChampagneGold,
+                        unfocusedBorderColor = HairlineBorder,
+                        focusedTextColor = OffWhite,
+                        unfocusedTextColor = OffWhite
+                    )
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -259,6 +332,7 @@ fun ProfileScreen(
                     onClick = {
                         val target = editTarget.toLongOrNull()?.coerceIn(1L, 500L) ?: 20L
                         onUpdateSettings(editName, target, reminder)
+                        onUpdateSchedule?.invoke(editSchedule)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -287,19 +361,61 @@ fun ProfileScreen(
             }
         }
 
+        // Local backup card (no login required)
+        if (onExportBackupJson != null) {
+            item {
+                GlassGoldCard {
+                    SectionHeader(title = "Cadangan Progres Lokal")
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (backupCopied) "JSON cadangan berhasil disalin ke clipboard!" else "Salin ringkasan progres, XP, streak, dan jadwal ke clipboard kapan saja.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (backupCopied) JadeSuccess else MutedGray
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    GoldOutlineButton(
+                        text = "Salin Backup JSON",
+                        icon = Icons.Default.Download,
+                        onClick = {
+                            val json = onExportBackupJson()
+                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cb?.setPrimaryClip(ClipData.newPlainText("japanese_master_backup", json))
+                            backupCopied = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // Gallery slots 17 & 18 preview
         item {
-            if (isGuest && onSignInClick != null) {
-                GoldPrimaryButton(
-                    text = "Login Google (Opsional — Cloud Sync & Admin)",
-                    onClick = onSignInClick,
-                    modifier = Modifier.fillMaxWidth()
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LocalAssetSlotBox(
+                    slotFileName = MediaSlots.TEMEN,
+                    contentDescription = "Foto Bareng Citra / Teman",
+                    shape = RoundedCornerShape(16.dp),
+                    showGoldBorder = true,
+                    modifier = Modifier.weight(1f).height(96.dp),
+                    fallback = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(20.dp))
+                            Text("Teman / Citra", style = MaterialTheme.typography.labelSmall, color = SoftGold)
+                        }
+                    }
                 )
-            } else {
-                GoldOutlineButton(
-                    text = "Keluar dari Akun Google",
-                    onClick = onSignOut,
-                    icon = Icons.AutoMirrored.Filled.Logout,
-                    modifier = Modifier.fillMaxWidth()
+                LocalAssetSlotBox(
+                    slotFileName = MediaSlots.PENCAPAIAN,
+                    contentDescription = "Foto Pencapaian & Wisuda",
+                    shape = RoundedCornerShape(16.dp),
+                    showGoldBorder = true,
+                    modifier = Modifier.weight(1f).height(96.dp),
+                    fallback = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
+                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(20.dp))
+                            Text("Pencapaian", style = MaterialTheme.typography.labelSmall, color = SoftGold)
+                        }
+                    }
                 )
             }
         }

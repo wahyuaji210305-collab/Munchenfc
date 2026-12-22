@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -67,8 +70,8 @@ import com.example.firebase.NihonverseRepository
 import com.example.firebase.configureAppCheck
 import com.example.firebase.isVerifiedAdmin
 import com.example.firebase.signOutUser
+import com.example.ui.components.MidnightGoldBackdrop
 import com.example.ui.components.SubScreenTopBar
-import com.example.ui.components.midnightBackgroundBrush
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AiSenseiScreen
 import com.example.ui.screens.AuthScreen
@@ -84,15 +87,14 @@ import com.example.ui.screens.LocalAppShell
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.PersonalNotesScreen
 import com.example.ui.screens.PracticeScreen
-import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuickDestination
 import com.example.ui.screens.ReadingModeScreen
 import com.example.ui.screens.ShadowingAudioScreen
 import com.example.ui.screens.SmartDictionaryScreen
 import com.example.ui.screens.SpeakingStudioScreen
-import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WeaknessAnalyzerScreen
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.GoldWash
 import com.example.ui.theme.MidnightNavy
@@ -134,6 +136,10 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
 
         enableEdgeToEdge()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        }
 
         setContent {
             NihonverseTheme {
@@ -146,7 +152,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NihonverseRoot() {
     val context = LocalContext.current
-    var showSplash by remember { mutableStateOf(true) }
+    var showWelcome by remember { mutableStateOf(true) }
     var showOptionalSignIn by remember { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf<FirebaseUser?>(null) }
 
@@ -171,7 +177,7 @@ private fun NihonverseRoot() {
 
     val activeUser = currentUser
     when {
-        showSplash -> SplashScreen(onFinished = { showSplash = false })
+        showWelcome -> WelcomeScreen(onStartClick = { showWelcome = false })
         showOptionalSignIn && activeUser == null -> {
             BackHandler { showOptionalSignIn = false }
             AuthScreen(onAuthSuccess = {
@@ -301,12 +307,11 @@ private fun AuthenticatedAppShell(
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(midnightBackgroundBrush())
-    ) {
-        val useRail = maxWidth >= 600.dp
+    MidnightGoldBackdrop {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val useRail = maxWidth >= 600.dp
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -492,11 +497,6 @@ private fun AuthenticatedAppShell(
                                 onOpenFlashcards = { activeSubScreen = QuickDestination.FLASHCARDS },
                                 onBack = { activeSubScreen = null }
                             )
-                            QuickDestination.PREMIUM -> PremiumScreen(
-                                profile = profile,
-                                planConfig = planConfig,
-                                onBack = { activeSubScreen = null }
-                            )
                             QuickDestination.CERTIFICATE -> CertificateScreen(
                                 profile = profile,
                                 examResults = examResults,
@@ -605,6 +605,7 @@ private fun AuthenticatedAppShell(
                     }
                 }
             }
+        }
         }
     }
 }

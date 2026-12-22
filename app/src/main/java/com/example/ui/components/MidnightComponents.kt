@@ -1,16 +1,19 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,15 +35,19 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.theme.AntiqueGold
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepBlack
@@ -62,6 +69,52 @@ fun goldAccentBrush(): Brush = Brush.horizontalGradient(
     colors = listOf(AntiqueGold, ChampagneGold, SoftGold)
 )
 
+fun goldButtonGradientBrush(): Brush = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFFF6DF9B),
+        Color(0xFFE0B44F),
+        Color(0xFFC28E2B)
+    )
+)
+
+/**
+ * Background malam Midnight Gold seragam untuk seluruh layar aplikasi
+ * (nuansa Gunung Fuji, langit malam berbintang, torii emas, dan sakura lembut)
+ * dengan lapisan scrim gelap agar seluruh kartu dan teks tetap sangat tajam dibaca.
+ */
+@Composable
+fun MidnightGoldBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(midnightBackgroundBrush())
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_welcome_midnight_gold),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.30f)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to DeepBlack.copy(alpha = 0.72f),
+                        0.45f to MidnightNavy.copy(alpha = 0.80f),
+                        1f to DeepBlack.copy(alpha = 0.90f)
+                    )
+                )
+        )
+        content()
+    }
+}
+
 @Composable
 fun GlassGoldCard(
     modifier: Modifier = Modifier,
@@ -73,7 +126,7 @@ fun GlassGoldCard(
     val shape = RoundedCornerShape(20.dp)
     val border = BorderStroke(
         width = 1.dp,
-        color = if (highlightBorder) GoldBorder else HairlineBorder
+        color = if (highlightBorder) ChampagneGold.copy(alpha = 0.72f) else GoldBorder.copy(alpha = 0.42f)
     )
     Surface(
         modifier = modifier
@@ -85,7 +138,7 @@ fun GlassGoldCard(
                 } else Modifier
             ),
         shape = shape,
-        color = NavyCard.copy(alpha = 0.88f),
+        color = NavyCard.copy(alpha = 0.78f),
         border = border,
         tonalElevation = 2.dp
     ) {
@@ -102,17 +155,22 @@ fun GoldPrimaryButton(
     enabled: Boolean = true,
     testTag: String = "gold_primary_button"
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .height(50.dp)
+            .clip(shape)
+            .then(
+                if (enabled) Modifier.background(goldButtonGradientBrush(), shape) else Modifier
+            )
             .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = ChampagneGold,
+            containerColor = Color.Transparent,
             contentColor = DeepBlack,
-            disabledContainerColor = NavyElevated,
+            disabledContainerColor = NavyElevated.copy(alpha = 0.85f),
             disabledContentColor = MutedGray
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
@@ -123,7 +181,7 @@ fun GoldPrimaryButton(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -288,8 +346,8 @@ fun LevelSelectorChip(
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) ChampagneGold else NavyElevated,
-        border = BorderStroke(1.dp, if (selected) SoftGold else HairlineBorder)
+        color = if (selected) ChampagneGold else NavyElevated.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, if (selected) SoftGold else GoldBorder.copy(alpha = 0.35f))
     ) {
         Box(
             modifier = Modifier

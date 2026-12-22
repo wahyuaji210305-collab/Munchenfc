@@ -75,8 +75,11 @@ import com.example.ui.components.GlassGoldCard
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.LevelColorBadge
+import com.example.ui.components.LocalAssetSlotBox
+import com.example.ui.components.MediaSlots
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.levelAccentColor
+import com.example.ui.components.loadUserProfileBitmap
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.GoldBorder
@@ -105,7 +108,6 @@ enum class QuickDestination {
     NOTES,
     AI_SENSEI,
     NOTIFICATIONS,
-    PREMIUM,
     CERTIFICATE,
     ADMIN_PANEL
 }
@@ -119,6 +121,8 @@ fun HomeScreen(
     totalBankQuestions: Int,
     unreadNotificationCount: Int,
     isAdmin: Boolean,
+    profilePhotoPath: String? = null,
+    scheduleText: String = "Sen • Rab • Jum — 19:30",
     onLevelChange: (StudyLevel) -> Unit,
     onOpenQuick: (QuickDestination) -> Unit,
     onOpenLearning: () -> Unit,
@@ -173,12 +177,14 @@ fun HomeScreen(
             add(Triple(QuickDestination.CALENDAR, "Kalender & Badge", Icons.Default.CalendarMonth))
             add(Triple(QuickDestination.ANALYTICS, "Analisis Skor", Icons.Default.Analytics))
             add(Triple(QuickDestination.CERTIFICATE, "Sertifikat", Icons.Default.Verified))
-            add(Triple(QuickDestination.PREMIUM, "Akses Gratis", Icons.Default.WorkspacePremium))
+            add(Triple(QuickDestination.NOTES, "Catatan Pribadi", Icons.Default.WorkspacePremium))
             if (isAdmin) {
                 add(Triple(QuickDestination.ADMIN_PANEL, "Panel Admin", Icons.Default.AdminPanelSettings))
             }
         }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val avatarBitmap = remember(profilePhotoPath) { loadUserProfileBitmap(context, profilePhotoPath, maxDim = 256) }
 
     LazyColumn(
         modifier = Modifier
@@ -206,12 +212,21 @@ fun HomeScreen(
                             .border(1.5.dp, ChampagneGold, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "Avatar pengguna",
-                            tint = SoftGold,
-                            modifier = Modifier.size(26.dp)
-                        )
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = "Foto profil pengguna",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "Avatar pengguna",
+                                tint = SoftGold,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
@@ -386,11 +401,19 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(22.dp))
                     .border(1.dp, GoldBorder, RoundedCornerShape(22.dp))
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_hero_midnight_gold),
-                    contentDescription = "Lanskap Gunung Fuji Midnight Gold",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                LocalAssetSlotBox(
+                    slotFileName = MediaSlots.BANNER_UTAMA,
+                    contentDescription = "Banner utama 日本語 MASTER",
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    fallback = {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hero_midnight_gold),
+                            contentDescription = "Lanskap Gunung Fuji Midnight Gold",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 )
                 Box(
                     modifier = Modifier
@@ -526,6 +549,33 @@ fun HomeScreen(
             }
         }
 
+        // Jadwal Belajar Card
+        item {
+            GlassGoldCard(onClick = { onOpenQuick(QuickDestination.CALENDAR) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GoldWash)
+                            .border(1.dp, GoldBorder, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = "Jadwal belajar", tint = ChampagneGold, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Jadwal Belajar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = SoftGold)
+                        Text(scheduleText, style = MaterialTheme.typography.bodySmall, color = OffWhite.copy(alpha = 0.88f))
+                    }
+                    GoldPillBadge(text = "Atur →")
+                }
+            }
+        }
+
         // Active Level Quick Switcher
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -580,7 +630,6 @@ fun HomeScreen(
                         badge = when {
                             dest == QuickDestination.FLASHCARDS && dueCardsCount > 0 -> "$dueCardsCount due"
                             dest == QuickDestination.ADMIN_PANEL -> "ADMIN"
-                            dest == QuickDestination.PREMIUM -> "GRATIS"
                             else -> null
                         },
                         onClick = { onOpenQuick(dest) },

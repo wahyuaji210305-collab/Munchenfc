@@ -44,8 +44,8 @@ import com.example.data.LocalMasterStore
 import com.example.data.QuestionBank
 import com.example.data.QuizQuestion
 import com.example.data.StudyLevel
+import com.example.ui.components.MidnightGoldBackdrop
 import com.example.ui.components.SubScreenTopBar
-import com.example.ui.components.midnightBackgroundBrush
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.GoldWash
 import com.example.ui.theme.MidnightNavy
@@ -73,6 +73,8 @@ fun LocalAppShell(
     }
 
     val profile by store.profile.collectAsStateWithLifecycle()
+    val profilePhotoPath by store.profilePhotoPath.collectAsStateWithLifecycle()
+    val scheduleText by store.scheduleText.collectAsStateWithLifecycle()
     val bookmarks by store.bookmarks.collectAsStateWithLifecycle()
     val examResults by store.examResults.collectAsStateWithLifecycle()
     val srsCards by store.srsCards.collectAsStateWithLifecycle()
@@ -153,12 +155,11 @@ fun LocalAppShell(
         )
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(midnightBackgroundBrush())
-    ) {
-        val useRail = maxWidth >= 600.dp
+    MidnightGoldBackdrop {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val useRail = maxWidth >= 600.dp
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -347,11 +348,6 @@ fun LocalAppShell(
                                 onOpenFlashcards = { activeSubScreen = QuickDestination.FLASHCARDS },
                                 onBack = { activeSubScreen = null }
                             )
-                            QuickDestination.PREMIUM -> PremiumScreen(
-                                profile = profile,
-                                planConfig = null,
-                                onBack = { activeSubScreen = null }
-                            )
                             QuickDestination.CERTIFICATE -> CertificateScreen(
                                 profile = profile,
                                 examResults = examResults,
@@ -386,6 +382,8 @@ fun LocalAppShell(
                                 totalBankQuestions = QuestionBank.allQuestions.size,
                                 unreadNotificationCount = unreadNotifCount,
                                 isAdmin = false,
+                                profilePhotoPath = profilePhotoPath,
+                                scheduleText = scheduleText,
                                 onLevelChange = { lvl ->
                                     store.setActiveLevel(lvl)
                                     aiVm.setLevel(lvl)
@@ -477,18 +475,28 @@ fun LocalAppShell(
                                 notes = notes,
                                 isAdmin = false,
                                 isGuest = true,
+                                profilePhotoPath = profilePhotoPath,
+                                scheduleText = scheduleText,
+                                onPickProfilePhoto = { uri ->
+                                    val saved = store.saveProfilePhotoFromUri(uri)
+                                    toast = if (saved) "Foto profil diperbarui." else "Gagal menyimpan foto profil."
+                                },
+                                onUpdateSchedule = { sched ->
+                                    store.updateSchedule(sched)
+                                },
+                                onExportBackupJson = { store.exportBackupJson() },
                                 onUpdateSettings = { name, target, rem ->
                                     store.updateSettings(name, target, rem)
                                     toast = "Pengaturan disimpan di perangkat."
                                 },
                                 onOpenQuick = { dest -> activeSubScreen = dest },
-                                onSignInClick = onRequestGoogleSignIn,
                                 onSignOut = {}
                             )
                         }
                     }
                 }
             }
+        }
         }
     }
 }

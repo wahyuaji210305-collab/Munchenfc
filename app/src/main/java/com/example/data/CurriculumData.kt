@@ -276,7 +276,7 @@ object CurriculumData {
     )
 
     val badges: List<AchievementBadge> = listOf(
-        AchievementBadge("WELCOME", "First Dawn", "Bergabung dan memulai perjalanan di Nihonverse.", "Login pertama"),
+        AchievementBadge("WELCOME", "First Dawn", "Memulai perjalanan belajar di 日本語 MASTER.", "Langkah pertama"),
         AchievementBadge("FIRST_QUIZ", "Ronin Initiate", "Menyelesaikan latihan pertama Anda.", "5+ soal dijawab"),
         AchievementBadge("SCHOLAR_50", "Dedicated Scholar", "Menjawab total 50 soal latihan atau ujian.", "50 soal dijawab"),
         AchievementBadge("SHARPSHOOTER", "Gold Precision", "Meraih skor 90% atau lebih pada satu sesi.", "Skor >= 90%"),

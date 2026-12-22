@@ -20,7 +20,14 @@ import java.util.Locale
 
 class LocalMasterStore(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences("japanese_master_local", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("japanese_master_local", Context.MODE_PRIVATE)
+
+    private val _profilePhotoPath = MutableStateFlow(prefs.getString("profilePhotoPath", null))
+    val profilePhotoPath: StateFlow<String?> = _profilePhotoPath.asStateFlow()
+
+    private val _scheduleText = MutableStateFlow(prefs.getString("scheduleText", "Sen • Rab • Jum — 19:30") ?: "Sen • Rab • Jum — 19:30")
+    val scheduleText: StateFlow<String> = _scheduleText.asStateFlow()
 
     private val _profile = MutableStateFlow(loadProfile())
     val profile: StateFlow<UserProfileRecord> = _profile.asStateFlow()
@@ -66,6 +73,44 @@ class LocalMasterStore(context: Context) {
                 reminderEnabled = reminderEnabled
             )
         )
+    }
+
+    fun updateSchedule(schedule: String) {
+        val clean = schedule.trim().ifBlank { "Setiap hari — 19:30" }.take(80)
+        _scheduleText.value = clean
+        prefs.edit().putString("scheduleText", clean).apply()
+    }
+
+    fun saveProfilePhotoFromUri(uri: android.net.Uri): Boolean = runCatching {
+        val dest = java.io.File(appContext.filesDir, "profile_photo_local.jpg")
+        appContext.contentResolver.openInputStream(uri)?.use { input ->
+            dest.outputStream().use { output -> input.copyTo(output) }
+        } ?: return false
+        prefs.edit().putString("profilePhotoPath", dest.absolutePath).apply()
+        _profilePhotoPath.value = dest.absolutePath
+        true
+    }.getOrDefault(false)
+
+    fun exportBackupJson(): String {
+        val p = _profile.value
+        return JSONObject().apply {
+            put("app", "日本語 MASTER")
+            put("exportedAt", todayKey())
+            put("displayName", p.displayName)
+            put("activeLevel", p.activeLevel)
+            put("dailyTargetQuestions", p.dailyTargetQuestions)
+            put("streakDays", p.streakDays)
+            put("totalXp", p.totalXp)
+            put("totalAnswered", p.totalAnswered)
+            put("totalCorrect", p.totalCorrect)
+            put("totalStudySeconds", p.totalStudySeconds)
+            put("scheduleText", _scheduleText.value)
+            put("unlockedBadges", JSONArray(p.unlockedBadges))
+            put("bookmarksCount", _bookmarks.value.size)
+            put("examResultsCount", _examResults.value.size)
+            put("notesCount", _notes.value.size)
+            put("srsCardsCount", _srsCards.value.size)
+        }.toString(2)
     }
 
     fun toggleBookmark(

@@ -703,9 +703,23 @@ fun JapanCareerScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        com.example.ui.components.LocalAssetSlotBox(
+                            slotFileName = com.example.ui.components.MediaSlots.careerSlot(mod.id),
+                            contentDescription = mod.sectorId,
+                            shape = RoundedCornerShape(14.dp),
+                            showGoldBorder = true,
+                            modifier = Modifier.size(56.dp),
+                            fallback = {
+                                Text(
+                                    text = mod.sectorJp.take(2),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = ChampagneGold
+                                )
+                            }
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             GoldPillBadge(text = mod.sectorJp)
                             Spacer(Modifier.height(6.dp))

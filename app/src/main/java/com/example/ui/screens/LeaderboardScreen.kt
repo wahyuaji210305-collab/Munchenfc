@@ -95,18 +95,27 @@ fun LeaderboardScreen(
             item {
                 GlassGoldCard(highlightBorder = true) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.EmojiEvents,
-                            contentDescription = null,
-                            tint = ChampagneGold,
-                            modifier = Modifier.size(44.dp)
+                        com.example.ui.components.LocalAssetSlotBox(
+                            slotFileName = com.example.ui.components.MediaSlots.TEMEN,
+                            contentDescription = "Foto Bareng Citra / Teman",
+                            shape = RoundedCornerShape(16.dp),
+                            showGoldBorder = true,
+                            modifier = Modifier.fillMaxWidth().height(128.dp),
+                            fallback = {
+                                Icon(
+                                    imageVector = Icons.Default.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = ChampagneGold,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                            }
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "Skor Lokal: $localName",
+                            text = "Pencapaian: $localName",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = OffWhite
                         )
@@ -118,19 +127,11 @@ fun LeaderboardScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Masuk dengan Google bersifat opsional jika Anda ingin melihat dan bergabung ke papan peringkat online bersama pengguna lain.",
+                            text = "Peringkat pribadi Anda tersimpan penuh di perangkat ini tanpa perlu akun atau login.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedGray,
                             textAlign = TextAlign.Center
                         )
-                        if (onSignInClick != null) {
-                            Spacer(Modifier.height(14.dp))
-                            com.example.ui.components.GoldPrimaryButton(
-                                text = "Sinkronkan ke Peringkat Online",
-                                onClick = onSignInClick,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 }
             }

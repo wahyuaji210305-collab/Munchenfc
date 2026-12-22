@@ -417,8 +417,25 @@ fun CertificateScreen(
             }
 
             item {
+                com.example.ui.components.LocalAssetSlotBox(
+                    slotFileName = com.example.ui.components.MediaSlots.PENCAPAIAN,
+                    contentDescription = "Foto Wisuda / Pencapaian",
+                    shape = RoundedCornerShape(18.dp),
+                    showGoldBorder = true,
+                    modifier = Modifier.fillMaxWidth().height(110.dp),
+                    fallback = {
+                        Text(
+                            text = "Slot Foto Pencapaian (18-pencapaian.jpg)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SoftGold.copy(alpha = 0.78f)
+                        )
+                    }
+                )
+            }
+
+            item {
                 GoldPrimaryButton(
-                    text = if (eligible) "Simpan Arsip Sertifikat ke Cloud" else "Selesaikan 1 Ujian untuk Mencatat",
+                    text = if (eligible) "Simpan Sertifikat Internal" else "Selesaikan 1 Latihan Terlebih Dahulu",
                     onClick = onIssueCertificate,
                     enabled = eligible,
                     icon = Icons.Default.Verified,
